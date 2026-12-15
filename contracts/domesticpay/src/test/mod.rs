@@ -1,4 +1,5 @@
 mod constructor;
+mod employment;
 
 use crate::{DomesticPay, DomesticPayClient};
 use soroban_sdk::{
