@@ -1,0 +1,7 @@
+target/
+.env
+.env.*
+node_modules/
+.next/
+*.log
+.stellar/
