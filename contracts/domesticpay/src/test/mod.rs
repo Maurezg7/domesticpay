@@ -1,4 +1,5 @@
 mod constructor;
+mod deposit;
 mod employment;
 
 use crate::{DomesticPay, DomesticPayClient};

@@ -8,8 +8,8 @@ mod types;
 pub use errors::Error;
 pub use types::*;
 
-use crate::events::{EmploymentRegistered, RatioUpdated};
-use soroban_sdk::{contract, contractimpl, Address, Env, Vec};
+use crate::events::{AdvanceRepaid, EmploymentRegistered, RatioUpdated, SalaryDeposited};
+use soroban_sdk::{contract, contractimpl, token, Address, Env, Vec};
 
 #[contract]
 pub struct DomesticPay;
@@ -163,6 +163,165 @@ impl DomesticPay {
                 .map(|c| c.default_ratio_bps)
                 .unwrap_or(DEFAULT_RATIO_BPS)
         })
+    }
+
+    /// Deposits a salary payment, atomically deducting active advance repayment,
+    /// emergency fund savings, and transferring the net amount to the worker.
+    pub fn deposit_salary(
+        env: Env,
+        employer: Address,
+        worker: Address,
+        amount: i128,
+    ) -> Result<PaymentRecord, Error> {
+        storage::extend_instance(&env);
+        employer.require_auth();
+
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        let mut emp =
+            storage::get_employment(&env, &employer, &worker).ok_or(Error::EmploymentNotFound)?;
+        if !emp.active {
+            return Err(Error::EmploymentInactive);
+        }
+
+        let now = env.ledger().sequence();
+        let timestamp = env.ledger().timestamp();
+
+        let cfg = storage::get_config(&env).ok_or(Error::InvalidConfig)?;
+        let grace = (emp.period_ledgers as u64) * (cfg.grace_bps as u64) / (BPS_DENOM as u64);
+        let on_time = emp.last_deposit_ledger == 0
+            || (now as u64)
+                <= (emp.last_deposit_ledger as u64) + (emp.period_ledgers as u64) + grace;
+
+        let mut stats = storage::get_stats(&env, &worker).unwrap_or(WorkerStats {
+            first_ledger: 0,
+            total_deposits: 0,
+            on_time_deposits: 0,
+            total_gross: 0,
+            advances_taken: 0,
+            advances_repaid: 0,
+            total_advanced: 0,
+        });
+
+        let repaid = if let Some(mut adv) = storage::get_advance(&env, &employer, &worker) {
+            if adv.status == AdvanceStatus::Active {
+                let r = adv.outstanding.min(amount);
+                adv.outstanding -= r;
+                if adv.outstanding == 0 {
+                    adv.status = AdvanceStatus::Repaid;
+                    stats.advances_repaid += 1;
+                    AdvanceRepaid {
+                        worker: worker.clone(),
+                        employer: employer.clone(),
+                        amount: adv.amount,
+                    }
+                    .publish(&env);
+                }
+                storage::set_advance(&env, &employer, &worker, &adv);
+                r
+            } else {
+                0
+            }
+        } else {
+            0
+        };
+
+        let remaining = amount - repaid;
+        let ratio_bps = storage::get_ratio(&env, &worker).unwrap_or(cfg.default_ratio_bps);
+        let emergency = remaining
+            .checked_mul(ratio_bps as i128)
+            .ok_or(Error::InvalidAmount)?
+            / BPS_DENOM;
+        let net = remaining - emergency;
+
+        let token_addr = storage::get_token(&env).ok_or(Error::InvalidConfig)?;
+        let token_client = token::TokenClient::new(&env, &token_addr);
+        if emergency > 0 {
+            token_client.transfer(&employer, env.current_contract_address(), &emergency);
+            let vault = storage::get_vault(&env, &worker);
+            storage::set_vault(&env, &worker, vault + emergency);
+        }
+        if net > 0 {
+            token_client.transfer(&employer, &worker, &net);
+        }
+
+        emp.deposits += 1;
+        if on_time {
+            emp.on_time_deposits += 1;
+        }
+        emp.total_paid += amount;
+        emp.last_deposit_ledger = now;
+        if emp.recent.len() >= RECENT_WINDOW {
+            emp.recent.pop_front();
+        }
+        emp.recent.push_back(amount);
+        storage::set_employment(&env, &employer, &worker, &emp);
+
+        if stats.first_ledger == 0 {
+            stats.first_ledger = now;
+        }
+        stats.total_deposits += 1;
+        if on_time {
+            stats.on_time_deposits += 1;
+        }
+        stats.total_gross += amount;
+        storage::set_stats(&env, &worker, &stats);
+
+        let idx = storage::get_pay_count(&env, &worker);
+        let record = PaymentRecord {
+            employer: employer.clone(),
+            gross: amount,
+            repaid,
+            emergency,
+            net,
+            ledger: now,
+            timestamp,
+            on_time,
+        };
+        storage::set_payment(&env, &worker, idx, &record);
+        storage::set_pay_count(&env, &worker, idx + 1);
+
+        SalaryDeposited {
+            worker,
+            employer,
+            gross: amount,
+            repaid,
+            emergency,
+            net,
+            on_time,
+            index: idx,
+        }
+        .publish(&env);
+
+        Ok(record)
+    }
+
+    pub fn get_history(env: Env, worker: Address, start: u32, limit: u32) -> Vec<PaymentRecord> {
+        storage::extend_instance(&env);
+        let count = storage::get_pay_count(&env, &worker);
+        let mut result = Vec::new(&env);
+        if start >= count || limit == 0 {
+            return result;
+        }
+        let page = limit.min(MAX_HISTORY_PAGE);
+        let end = start.saturating_add(page).min(count);
+        for idx in start..end {
+            if let Some(record) = storage::get_payment(&env, &worker, idx) {
+                result.push_back(record);
+            }
+        }
+        result
+    }
+
+    pub fn get_vault_balance(env: Env, worker: Address) -> i128 {
+        storage::extend_instance(&env);
+        storage::get_vault(&env, &worker)
+    }
+
+    pub fn get_payment_count(env: Env, worker: Address) -> u32 {
+        storage::extend_instance(&env);
+        storage::get_pay_count(&env, &worker)
     }
 }
 
