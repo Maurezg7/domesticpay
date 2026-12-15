@@ -14,10 +14,10 @@ jobs:
     name: Format, Clippy, Test & Wasm Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Cache Cargo and target
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.cargo
@@ -41,5 +41,9 @@ jobs:
       - name: Run tests
         run: cargo test
 
+      # soroban-sdk 29 refuses plain `cargo build` for wasm: it must go through stellar-cli >= 25.2.
+      - name: Install Stellar CLI
+        uses: stellar/stellar-cli@v30.0.1
+
       - name: Build Wasm contract
-        run: cargo build --release --target wasm32v1-none -p domesticpay
+        run: stellar contract build
