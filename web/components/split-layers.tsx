@@ -10,34 +10,12 @@ export type SplitLayerItem = {
   tone: "ink" | "coral" | "bone";
 };
 
-const DEFAULT_LAYERS: SplitLayerItem[] = [
-  {
-    step: "01",
-    title: "Repago del adelanto",
-    amount: "20.00",
-    detail: "Se descuenta solo si pediste uno. Sin intereses.",
-    tone: "ink",
-  },
-  {
-    step: "02",
-    title: "Fondo de emergencia",
-    amount: "8.00",
-    detail: "Tu porcentaje elegido queda protegido en tu fondo.",
-    tone: "coral",
-  },
-  {
-    step: "03",
-    title: "Neto a tu cuenta",
-    amount: "72.00",
-    detail: "Disponible al instante para ti en la misma transacción.",
-    tone: "bone",
-  },
-];
-
+// No default amounts on purpose: every number shown must come from the contract
+// (or be an explicit "—" placeholder when the read failed).
 type SplitLayersProps = {
-  grossAmount?: string;
-  subtitle?: string;
-  layers?: SplitLayerItem[];
+  grossAmount: string;
+  subtitle: string;
+  layers: SplitLayerItem[];
   compact?: boolean;
   defaultOpen?: boolean;
   className?: string;
@@ -52,14 +30,14 @@ const TONE_CLASSES: Record<SplitLayerItem["tone"], string> = {
 
 const BADGE_CLASSES: Record<SplitLayerItem["tone"], string> = {
   ink: "bg-bone/15 text-bone",
-  coral: "bg-ink/15 text-ink",
-  bone: "bg-success/15 text-success",
+  coral: "bg-bone/80 text-ink",
+  bone: "bg-success/15 text-success-ink",
 };
 
 export function SplitLayers({
-  grossAmount = "100.00",
-  subtitle = "Sueldo bruto · 1 sola transacción",
-  layers = DEFAULT_LAYERS,
+  grossAmount,
+  subtitle,
+  layers,
   compact = false,
   defaultOpen = false,
   className = "",
@@ -94,44 +72,45 @@ export function SplitLayers({
       data-split={isOpen ? "open" : "closed"}
       className={`dp-split-scene ${className}`}
     >
-      <div className="rounded-3xl border border-mist bg-bone/90 p-5 dp-shadow-layered sm:p-7">
+      <div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-coral">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-coral-ink">
               {subtitle}
             </p>
             <p className="dp-tnum mt-1 flex items-baseline gap-1.5 text-ink">
-              <span className={compact ? "text-2xl font-extrabold" : "text-3xl font-black sm:text-4xl"}>
+              <span
+                className={
+                  compact
+                    ? "text-2xl font-extrabold"
+                    : "text-3xl font-black sm:text-4xl"
+                }
+              >
                 {grossAmount}
               </span>
-              <span className="text-sm font-semibold text-ink/50">USDC</span>
+              <span className="text-sm font-semibold text-ink/65">USDC</span>
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setIsOpen((prev) => !prev)}
-            aria-pressed={isOpen}
-            className="inline-flex min-h-11 items-center rounded-full border border-mist bg-white px-4 py-2 text-xs font-semibold text-ink transition hover:border-coral hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
-          >
-            {isOpen ? "Unir en 1 pago" : "Separar en capas"}
-          </button>
         </div>
 
-        <div className="dp-split-stage mt-6 space-y-3" aria-label="Desglose en tres capas">
+        <div
+          className="dp-split-stage mt-6 space-y-3"
+          aria-label="Desglose en tres capas"
+        >
           {layers.map((layer, index) => {
             const layerClass = `dp-split-layer-${index + 1}`;
             const subMuted =
               layer.tone === "ink"
                 ? "text-bone/70"
                 : layer.tone === "coral"
-                  ? "text-ink/80"
-                  : "text-ink/65";
+                  ? "text-ink"
+                  : "text-ink/70";
             const unitMuted =
               layer.tone === "ink"
                 ? "text-bone/55"
                 : layer.tone === "coral"
-                  ? "text-ink/65"
-                  : "text-ink/45";
+                  ? "text-ink"
+                  : "text-ink/65";
 
             return (
               <div
@@ -146,9 +125,13 @@ export function SplitLayers({
                       {layer.step}
                     </span>
                     <div>
-                      <p className="text-sm font-bold sm:text-base">{layer.title}</p>
+                      <p className="text-sm font-bold sm:text-base">
+                        {layer.title}
+                      </p>
                       {!compact && (
-                        <p className={`mt-0.5 text-xs leading-relaxed sm:text-sm ${subMuted}`}>
+                        <p
+                          className={`mt-0.5 text-xs leading-relaxed sm:text-sm ${subMuted}`}
+                        >
                           {layer.detail}
                         </p>
                       )}
@@ -168,7 +151,7 @@ export function SplitLayers({
           })}
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-mist pt-4 text-xs text-ink/60">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-mist pt-4 text-xs text-ink/70">
           <span>Si una parte falla, nada se mueve.</span>
           <span className="dp-tnum font-semibold text-ink/80">
             Bruto = repago + fondo + neto

@@ -11,51 +11,51 @@ import {
   KineticText,
   RollLabel,
 } from "@/components/kinetic-text";
-import { SplitLayers } from "@/components/split-layers";
+import { SplitLayers, type SplitLayerItem } from "@/components/split-layers";
 import { TiltCard } from "@/components/tilt-card";
 
-const DEMO_PASSPORT_ADDRESS =
-  "GAKYEERF36KXYZ5V5NXF5NKEZ4CGPDWNBEYYZUTKRSSEJ5P5KQTALPFJ";
-
-const PROBLEM_PILLARS = [
+const BENEFITS = [
   {
-    step: "01",
-    title: "Sueldo dividido en un clic",
+    title: "El sueldo se divide solo",
     description:
-      "En un solo pago se descuenta tu adelanto pendiente, se guarda tu ahorro y el neto llega a tu cuenta.",
+      "En un mismo pago se descuenta el adelanto pendiente, se guarda el ahorro de emergencia y el neto llega a la trabajadora.",
   },
   {
-    step: "02",
     title: "Adelantos sin intereses",
     description:
-      "Pide parte de tu sueldo antes de cobrar. Se descuenta automáticamente en tu próximo pago.",
+      "Parte del sueldo antes de cobrar, que se descuenta sola del próximo pago.",
   },
   {
-    step: "03",
-    title: "Pasaporte crediticio propio",
+    title: "Un historial que se puede demostrar",
     description:
-      "Cada pago a tiempo construye un historial público y verificable que puedes compartir donde quieras.",
+      "Cada pago a tiempo suma a un pasaporte crediticio público que ella puede compartir con un banco o un nuevo empleador/a.",
   },
+];
+
+const SECTION_LINKS = [
+  { href: "#como-funciona", label: "Cómo funciona" },
+  { href: "#historial", label: "Tu historial" },
+  { href: "#pasaporte", label: "Tu pasaporte" },
 ];
 
 type Act = 1 | 2 | 3 | 4;
 
 const ACT_NOTES: Record<Act, { badge: string; note: string }> = {
   1: {
-    badge: "Acto 01 · Credencial viva",
-    note: "Crece automáticamente desde el primer pago registrado.",
+    badge: "Credencial viva",
+    note: "Crece sola desde el primer pago registrado.",
   },
   2: {
-    badge: "Acto 02 · Un pago, tres destinos",
-    note: "Repago, ahorro y neto en la misma transacción.",
+    badge: "Un pago, tres destinos",
+    note: "Repago, ahorro y neto en la misma operación.",
   },
   3: {
-    badge: "Acto 03 · Cada pago suma",
-    note: "Puntualidad, ahorro y repago alimentan tu score sin papeleo.",
+    badge: "Cada pago suma",
+    note: "Puntualidad, antigüedad, repago y ahorro alimentan el puntaje.",
   },
   4: {
-    badge: "Acto 04 · Verificación abierta",
-    note: "Cualquier institución puede verificarlo en segundos.",
+    badge: "Verificación abierta",
+    note: "Cualquiera puede verificarlo en segundos.",
   },
 };
 
@@ -82,17 +82,18 @@ function canRunScene(): boolean {
   }
 }
 
-const DEFAULT_SPLITS: PaymentSplits = {
+// Visual weights for the 3D streams only when the live read failed; the scene
+// then shows no amounts at all.
+const NEUTRAL_SPLITS: PaymentSplits = {
   repaidShare: 0.2,
-  emergencyShare: 0.16,
-  netShare: 0.64,
+  emergencyShare: 0.15,
+  netShare: 0.65,
 };
-
-const BAR_TONES = ["bg-success", "bg-bone/75", "bg-coral", "bg-coral/70"];
 
 /** Real data read from the testnet contract by the server (see app/page.tsx). */
 export type LandingDemo = {
   worker: string;
+  readAt: number;
   score: number;
   tier: string;
   bars: { label: string; bps: number }[];
@@ -117,7 +118,50 @@ export type LandingDemo = {
 const bpsToPct = (bps: number) =>
   Math.round(Math.max(0, Math.min(10_000, bps)) / 100);
 
-export function LandingStory({ demo }: { demo: LandingDemo | null }) {
+/** Bars are colored by meaning: coral is the emergency fund, green a full component. */
+function barTone(label: string, bps: number): string {
+  if (label === "Ahorro") return "bg-coral";
+  return bps >= 10_000 ? "bg-success" : "bg-bone/70";
+}
+
+const txUrl = (hash: string) =>
+  `https://stellar.expert/explorer/testnet/tx/${hash}`;
+
+const INLINE_LINK =
+  "inline-flex min-h-11 items-center font-semibold underline decoration-2 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral";
+
+const LIVE_READ_FAILED =
+  "No pudimos leer el contrato en este momento. Vuelve a intentarlo en un minuto.";
+
+/** "Leído del contrato hace N min", computed in the browser to avoid hydration drift. */
+function ReadStamp({ readAt }: { readAt: number }) {
+  const [minutes, setMinutes] = useState<number | null>(null);
+  useEffect(() => {
+    const update = () =>
+      setMinutes(Math.max(0, Math.round((Date.now() - readAt) / 60_000)));
+    const first = window.setTimeout(update, 0);
+    const id = window.setInterval(update, 30_000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+    };
+  }, [readAt]);
+  if (minutes === null) return <>Datos reales · Stellar Testnet</>;
+  return (
+    <>
+      Leído del contrato{" "}
+      {minutes < 1 ? "hace instantes" : `hace ${minutes} min`}
+    </>
+  );
+}
+
+export function LandingStory({
+  demo,
+  demoWorker,
+}: {
+  demo: LandingDemo | null;
+  demoWorker: string;
+}) {
   const [activeAct, setActiveAct] = useState<Act>(1);
   const [sceneMode, setSceneMode] = useState<SceneMode>("off");
   const act1Ref = useRef<HTMLElement>(null);
@@ -172,6 +216,32 @@ export function LandingStory({ demo }: { demo: LandingDemo | null }) {
 
   const actMeta = ACT_NOTES[activeAct];
 
+  const splitLayers: SplitLayerItem[] = [
+    {
+      step: "01",
+      title: "Repago del adelanto",
+      amount: demo ? demo.payment.repaid : "—",
+      detail:
+        "Se descuenta solo si había un adelanto pendiente. Sin intereses.",
+      tone: "ink",
+    },
+    {
+      step: "02",
+      title: "Fondo de emergencia",
+      amount: demo ? demo.payment.emergency : "—",
+      detail:
+        "El porcentaje que eligió la trabajadora, sobre lo que queda después del repago.",
+      tone: "coral",
+    },
+    {
+      step: "03",
+      title: "Neto a la trabajadora",
+      amount: demo ? demo.payment.net : "—",
+      detail: "Llega en la misma operación.",
+      tone: "bone",
+    },
+  ];
+
   return (
     <>
       <main className="grid flex-1 grid-cols-1 overflow-x-clip lg:grid-cols-[minmax(1.5rem,1fr)_minmax(0,37rem)_minmax(0,35rem)_minmax(1.5rem,1fr)]">
@@ -193,58 +263,35 @@ export function LandingStory({ demo }: { demo: LandingDemo | null }) {
           className="z-0 col-span-full row-start-5 bg-ink lg:row-start-4"
         />
 
-        {/* ACTO 1: El problema y la promesa */}
+        {/* 1 · The problem and the promise */}
         <section
           ref={act1Ref}
           data-act="1"
           data-scene-act="1"
-          className="relative z-10 col-start-1 row-start-1 px-6 pb-10 pt-12 sm:pt-16 lg:col-start-2 lg:row-start-1 lg:px-0 lg:pb-24 lg:pr-10 lg:pt-20"
+          className="relative z-10 col-start-1 row-start-1 px-6 pb-10 pt-10 sm:pt-14 lg:col-start-2 lg:row-start-1 lg:px-0 lg:pb-24 lg:pr-10 lg:pt-16"
         >
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="relative h-20 w-20 shrink-0 sm:h-24 sm:w-24">
-              <Image
-                src="/brand/mark-3d-480.webp"
-                alt="Símbolo 3D de DomesticPay"
-                width={480}
-                height={480}
-                loading="eager"
-                className="h-full w-full object-contain mix-blend-multiply sm:hidden"
-              />
-              <Image
-                src="/brand/mark-3d-960.webp"
-                alt="Símbolo 3D de DomesticPay"
-                width={960}
-                height={960}
-                priority
-                className="hidden h-full w-full object-contain mix-blend-multiply sm:block"
-              />
-            </div>
-            <p className="inline-flex rounded-full border border-coral/35 bg-white/80 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-ink">
-              Acto 01 · Sueldo claro, historial real
-            </p>
-          </div>
-
           <KineticText
             as="h1"
             variant="rise"
-            className="mt-6 text-[clamp(2.75rem,5.4vw,4.75rem)] font-extrabold leading-[0.98] tracking-[-0.03em] text-ink"
+            className="text-[clamp(2.5rem,4.6vw,4rem)] font-extrabold leading-[1] tracking-[-0.03em] text-ink"
             segments={[
               { text: "Del trabajo informal al " },
               {
                 text: "historial crediticio verificable",
-                className: "text-coral",
+                className: "text-coral-ink",
               },
               { text: "." },
             ]}
           />
 
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink/70">
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink/75">
             Millones de trabajadoras del hogar cobran en efectivo y quedan fuera
-            del sistema financiero. DomesticPay convierte cada pago de sueldo en
-            ahorro protegido, adelantos sin intereses y crédito demostrable.
+            del sistema financiero. Con DomesticPay el sueldo se paga en USDC
+            (dólares digitales) y cada pago se convierte en ahorro protegido,
+            adelantos sin intereses y un historial que ella puede demostrar.
           </p>
 
-          <div className="mt-9 flex flex-wrap items-center gap-4">
+          <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
               href="/employer"
               className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-coral px-6 py-3 text-sm font-bold text-ink shadow-sm transition hover:bg-coral/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
@@ -253,38 +300,66 @@ export function LandingStory({ demo }: { demo: LandingDemo | null }) {
             </Link>
             <Link
               href="/worker"
-              className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-ink/20 bg-white px-6 py-3 text-sm font-semibold text-ink transition hover:border-coral hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
+              className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-ink px-6 py-3 text-sm font-bold text-bone transition hover:bg-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
             >
               <RollLabel>Soy trabajadora</RollLabel>
             </Link>
           </div>
 
+          {/* Proof first: what a judge can verify right now. */}
+          <p className="mt-5 max-w-xl text-sm leading-relaxed text-ink/75">
+            {demo ? (
+              <>
+                <span className="inline-block h-2 w-2 translate-y-[-1px] rounded-full bg-success align-middle" />{" "}
+                Datos reales en Stellar Testnet: {demo.history.deposits} pagos,
+                puntaje {demo.score}.{" "}
+                <a
+                  href={txUrl(demo.payment.txHash)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={`${INLINE_LINK} text-ink decoration-coral`}
+                >
+                  Ver un pago en el explorador ↗
+                </a>
+              </>
+            ) : (
+              LIVE_READ_FAILED
+            )}
+          </p>
+
+          <nav
+            aria-label="Secciones"
+            className="mt-6 flex flex-wrap gap-x-5 text-sm font-semibold text-ink/75"
+          >
+            {SECTION_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="inline-flex min-h-11 items-center underline-offset-4 hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
+
           <ul
             aria-label="Beneficios principales"
-            className="mt-14 divide-y divide-mist border-y border-mist"
+            className="mt-8 divide-y divide-mist border-y border-mist"
           >
-            {PROBLEM_PILLARS.map((pillar) => (
-              <li
-                key={pillar.step}
-                className="grid gap-2 py-5 sm:grid-cols-[3.5rem_1fr]"
-              >
-                <span className="dp-tnum text-xs font-bold tracking-widest text-coral">
-                  {pillar.step}
-                </span>
-                <div>
-                  <h2 className="text-base font-bold text-ink">
-                    {pillar.title}
-                  </h2>
-                  <p className="mt-1 text-sm leading-relaxed text-ink/70">
-                    {pillar.description}
-                  </p>
-                </div>
+            {BENEFITS.map((benefit) => (
+              <li key={benefit.title} className="py-5">
+                <h2 className="text-base font-bold text-ink">
+                  {benefit.title}
+                </h2>
+                <p className="mt-1 text-sm leading-relaxed text-ink/75">
+                  {benefit.description}
+                </p>
               </li>
             ))}
           </ul>
         </section>
 
-        {/* CREDENCIAL QUE ACOMPAÑA EL SCROLL */}
+        {/* Credential that travels with the scroll */}
         <aside
           aria-label="Vista previa del pasaporte crediticio"
           data-scene-stage=""
@@ -308,7 +383,7 @@ export function LandingStory({ demo }: { demo: LandingDemo | null }) {
             {(sceneMode === "loading" || sceneMode === "on") && (
               <div className="dp-stage-scene absolute inset-0 hidden">
                 <HeroScene
-                  splits={demo?.payment.shares ?? DEFAULT_SPLITS}
+                  splits={demo?.payment.shares ?? NEUTRAL_SPLITS}
                   labels={
                     demo
                       ? {
@@ -324,119 +399,139 @@ export function LandingStory({ demo }: { demo: LandingDemo | null }) {
               </div>
             )}
 
-            <div className="dp-stage-credential relative w-full lg:mx-auto lg:max-w-[35rem] lg:px-4">
-              {activeAct === 4 && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -inset-6 rounded-[2.5rem] bg-[radial-gradient(circle_at_50%_45%,rgba(232,113,90,0.24),rgba(250,247,242,0.06)_50%,transparent_75%)] transition-opacity duration-500"
-                />
-              )}
+            <div className="w-full lg:mx-auto lg:max-w-[35rem] lg:px-4">
+              <div className="dp-stage-credential relative">
+                {activeAct === 4 && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -inset-6 rounded-[2.5rem] bg-[radial-gradient(circle_at_50%_45%,rgba(232,113,90,0.24),rgba(250,247,242,0.06)_50%,transparent_75%)] transition-opacity duration-500"
+                  />
+                )}
 
-              <div data-act={activeAct} className="dp-act-stage">
-                <TiltCard
-                  maxTilt={9}
-                  className="overflow-hidden rounded-3xl border border-bone/15 bg-gradient-to-br from-ink-soft via-ink to-[#091220] p-6 text-bone dp-shadow-card-ink sm:p-8"
-                >
-                  <div className="flex items-start justify-between gap-4 border-b border-bone/10 pb-5 dp-z-14">
-                    <div className="flex items-center gap-2.5">
-                      <Image
-                        src="/brand/mark-light.svg"
-                        alt=""
-                        aria-hidden="true"
-                        width={28}
-                        height={20}
-                        unoptimized
-                      />
-                      <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-bone/65">
-                          Pasaporte crediticio
+                <div data-act={activeAct} className="dp-act-stage">
+                  <TiltCard
+                    maxTilt={9}
+                    className="overflow-hidden rounded-3xl border border-bone/15 bg-gradient-to-br from-ink-soft via-ink to-[#091220] p-6 text-bone dp-shadow-card-ink sm:p-8"
+                  >
+                    <div className="flex items-start justify-between gap-4 border-b border-bone/10 pb-5 dp-z-14">
+                      <div className="flex items-center gap-2.5">
+                        <Image
+                          src="/brand/mark-light.svg"
+                          alt=""
+                          aria-hidden="true"
+                          width={28}
+                          height={20}
+                          unoptimized
+                        />
+                        <div>
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-bone/75">
+                            Pasaporte crediticio
+                          </p>
+                          <p className="text-xs font-medium text-bone/70">
+                            {demo ? (
+                              <ReadStamp readAt={demo.readAt} />
+                            ) : (
+                              "Sin conexión con el contrato"
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="whitespace-nowrap rounded-full border border-coral/50 bg-coral/15 px-3 py-1 text-[11px] font-semibold text-bone">
+                        {actMeta.badge}
+                      </span>
+                    </div>
+
+                    <div className="mt-6 flex items-end justify-between gap-4">
+                      <div className="dp-z-36">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-bone/70">
+                          Puntaje crediticio
                         </p>
-                        <p className="text-xs font-medium text-bone/45">
-                          {demo
-                            ? "Datos reales · Stellar Testnet"
-                            : "Stellar Testnet"}
+                        <p className="dp-tnum mt-1 flex items-baseline gap-2">
+                          <span className="text-6xl font-black leading-none tracking-[-0.03em] text-bone sm:text-7xl">
+                            {demo ? demo.score : "—"}
+                          </span>
+                          <span className="text-sm font-semibold text-bone/70">
+                            / 1000
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="dp-z-24 rounded-2xl border border-coral/45 bg-coral px-4 py-3 text-center text-ink">
+                        <p className="text-[11px] font-bold uppercase tracking-wider">
+                          Nivel
+                        </p>
+                        <p className="mt-0.5 text-3xl font-black leading-none">
+                          {demo ? demo.tier : "—"}
                         </p>
                       </div>
                     </div>
-                    <span className="rounded-full border border-coral/40 bg-coral/15 px-3 py-1 text-[11px] font-semibold text-coral">
-                      {actMeta.badge}
-                    </span>
-                  </div>
 
-                  <div className="mt-6 flex items-end justify-between gap-4">
-                    <div className="dp-z-36">
-                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-bone/55">
-                        Score verificable
-                      </p>
-                      <p className="dp-tnum mt-1 flex items-baseline gap-2">
-                        <span className="text-6xl font-black leading-none tracking-[-0.03em] text-bone sm:text-7xl">
-                          {demo ? demo.score : "—"}
-                        </span>
-                        <span className="text-sm font-semibold text-bone/45">
-                          / 1000
-                        </span>
-                      </p>
-                    </div>
-
-                    <div className="dp-z-24 rounded-2xl border border-coral/45 bg-coral px-4 py-3 text-center text-ink">
-                      <p className="text-[10px] font-bold uppercase tracking-wider">
-                        Nivel
-                      </p>
-                      <p className="mt-0.5 text-3xl font-black leading-none">
-                        {demo ? demo.tier : "—"}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-7 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-bone/10 pt-5 dp-z-14">
-                    {(demo?.bars ?? []).map((bar, i) => (
-                      <div key={bar.label}>
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-medium text-bone/75">
-                            {bar.label}
-                          </span>
-                          <span className="dp-tnum font-semibold text-bone">
-                            {bpsToPct(bar.bps)}%
-                          </span>
+                    {demo ? (
+                      <div className="mt-7 border-t border-bone/10 pt-5 dp-z-14">
+                        <div className="grid grid-cols-2 gap-x-5 gap-y-3">
+                          {demo.bars.map((bar) => (
+                            <div key={bar.label}>
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="font-medium text-bone/80">
+                                  {bar.label}
+                                </span>
+                                <span className="dp-tnum font-semibold text-bone">
+                                  {bpsToPct(bar.bps)}%
+                                </span>
+                              </div>
+                              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-bone/10">
+                                <div
+                                  className={`h-full rounded-full ${barTone(bar.label, bar.bps)}`}
+                                  style={{ width: `${bpsToPct(bar.bps)}%` }}
+                                />
+                              </div>
+                            </div>
+                          ))}
                         </div>
-                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-bone/10">
-                          <div
-                            className={`h-full rounded-full ${BAR_TONES[i % BAR_TONES.length]}`}
-                            style={{ width: `${bpsToPct(bar.bps)}%` }}
-                          />
-                        </div>
+                        <p className="mt-4 text-xs leading-relaxed text-bone/70">
+                          Cada barra suma al puntaje (100% es el máximo).
+                          Niveles de A (desde 800) a D; con menos de 2 pagos,
+                          «Nueva».
+                        </p>
                       </div>
-                    ))}
-                  </div>
+                    ) : (
+                      <p
+                        role="status"
+                        className="mt-7 border-t border-bone/10 pt-5 text-sm text-bone/80"
+                      >
+                        {LIVE_READ_FAILED}
+                      </p>
+                    )}
 
-                  <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-bone/10 pt-4 text-xs text-bone/65 dp-z-14">
-                    <p>{actMeta.note}</p>
-                    {demo && (
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-x-3 border-t border-bone/10 pt-3 text-xs text-bone/75 dp-z-14">
+                      <p>{actMeta.note}</p>
                       <Link
-                        href={`/passport/${demo.worker}`}
-                        className="font-semibold text-coral underline-offset-4 hover:underline"
+                        href={`/passport/${demoWorker}`}
+                        className={`${INLINE_LINK} text-bone decoration-coral`}
                       >
                         Ver pasaporte real →
                       </Link>
-                    )}
-                  </div>
-                </TiltCard>
+                    </div>
+                  </TiltCard>
+                </div>
               </div>
 
-              {/* Mockup compacto del celular de la trabajadora */}
-              <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-mist bg-white/95 px-4 py-3.5 text-ink dp-shadow-layered backdrop-blur-sm">
+              {/* Worker phone notification: product evidence from the first frame. */}
+              <div className="dp-stage-toast mt-4 flex items-center justify-between gap-3 rounded-2xl border border-mist bg-white px-4 py-3.5 text-ink dp-shadow-layered">
                 <div className="flex items-center gap-3">
                   <span
                     aria-hidden="true"
-                    className="h-2.5 w-2.5 shrink-0 rounded-full bg-success"
+                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${demo ? "bg-success" : "bg-mist"}`}
                   />
                   <div>
                     <p className="text-xs font-bold text-ink">
-                      {demo?.payment.onTime === false
-                        ? "Tu sueldo llegó"
-                        : "Tu sueldo llegó a tiempo"}
+                      {!demo
+                        ? "Esperando datos del contrato"
+                        : demo.payment.onTime
+                          ? "Tu sueldo llegó a tiempo"
+                          : "Tu sueldo llegó"}
                     </p>
-                    <p className="text-xs text-ink/60">
+                    <p className="text-xs text-ink/70">
                       Fondo de emergencia +{demo ? demo.payment.emergency : "—"}{" "}
                       USDC
                     </p>
@@ -444,126 +539,114 @@ export function LandingStory({ demo }: { demo: LandingDemo | null }) {
                 </div>
                 <span className="dp-tnum shrink-0 rounded-full bg-bone px-2.5 py-1 text-xs font-bold text-ink">
                   {demo ? demo.payment.net : "—"}{" "}
-                  <span className="font-medium text-ink/50">USDC</span>
+                  <span className="font-medium text-ink/70">USDC</span>
                 </span>
               </div>
             </div>
           </div>
         </aside>
 
-        {/* ACTO 2: El sueldo se divide en capas 3D */}
+        {/* 2 · One payment, three destinations */}
         <section
           ref={act2Ref}
           id="como-funciona"
           data-act="2"
           data-scene-act="2"
-          className="relative z-10 col-start-1 row-start-3 px-6 py-16 lg:col-start-2 lg:row-start-2 lg:px-0 lg:py-24 lg:pr-10"
+          className="relative z-10 col-start-1 row-start-3 scroll-mt-20 px-6 py-16 lg:col-start-2 lg:row-start-2 lg:px-0 lg:py-24 lg:pr-10"
         >
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-coral">
-            Acto 02 · Cómo funciona
-          </p>
           <KineticText
             variant="scrub"
-            className="mt-3 text-[clamp(2.1rem,4vw,3.35rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-ink"
+            className="text-[clamp(2.1rem,4vw,3.35rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-ink"
             segments={[
               { text: "Un pago. Tres destinos. " },
-              { text: "Todo en el mismo instante.", className: "text-coral" },
+              {
+                text: "Todo en el mismo instante.",
+                className: "text-coral-ink",
+              },
             ]}
           />
-          <p className="mt-5 max-w-xl text-base leading-relaxed text-ink/70">
-            Cuando el empleador paga el sueldo, las reglas acordadas se ejecutan
-            juntas en una sola operación. Sin cálculos manuales ni
-            transferencias olvidadas.
+          <p className="mt-5 max-w-xl text-base leading-relaxed text-ink/75">
+            Cuando el empleador/a paga el sueldo, las reglas acordadas se
+            cumplen juntas en una sola operación del contrato. Si una parte
+            falla, no se mueve nada.
           </p>
 
-          {demo ? (
-            <>
-              <SplitLayers
-                className="mt-8"
-                grossAmount={demo.payment.gross}
-                subtitle="Sueldo real en testnet · 1 sola transacción"
-                layers={[
-                  {
-                    step: "01",
-                    title: "Repago del adelanto",
-                    amount: demo.payment.repaid,
-                    detail: "Se descuenta solo si pediste uno. Sin intereses.",
-                    tone: "ink",
-                  },
-                  {
-                    step: "02",
-                    title: "Fondo de emergencia",
-                    amount: demo.payment.emergency,
-                    detail:
-                      "El porcentaje que ella eligió, sobre lo que queda después del repago.",
-                    tone: "coral",
-                  },
-                  {
-                    step: "03",
-                    title: "Neto a tu cuenta",
-                    amount: demo.payment.net,
-                    detail: "Llega en la misma transacción.",
-                    tone: "bone",
-                  },
-                ]}
-              />
-              <a
-                href={`https://stellar.expert/explorer/testnet/tx/${demo.payment.txHash}`}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-3 inline-block text-sm font-semibold text-coral underline-offset-4 hover:underline"
-              >
-                Verifica esta transacción en stellar.expert ↗
-              </a>
-            </>
-          ) : (
-            <SplitLayers className="mt-8" />
+          {/* With the 3D scene on, the streams already show the split: keep a ledger line only. */}
+          <div className="dp-split-full">
+            <SplitLayers
+              className="mt-8"
+              grossAmount={demo ? demo.payment.gross : "—"}
+              subtitle={
+                demo
+                  ? "Sueldo real en testnet · una sola operación"
+                  : "Datos en vivo no disponibles"
+              }
+              layers={splitLayers}
+            />
+          </div>
+          {demo && (
+            <p className="dp-split-ledger dp-tnum mt-8 hidden rounded-2xl border border-mist bg-bone px-5 py-4 text-base text-ink">
+              <span className="font-bold">{demo.payment.gross} USDC</span> ={" "}
+              {demo.payment.repaid} repago + {demo.payment.emergency} fondo +{" "}
+              {demo.payment.net} neto
+            </p>
+          )}
+          {demo && (
+            <a
+              href={txUrl(demo.payment.txHash)}
+              target="_blank"
+              rel="noreferrer"
+              className={`${INLINE_LINK} mt-2 text-sm text-ink decoration-coral`}
+            >
+              Verifica este pago en stellar.expert ↗
+            </a>
           )}
 
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
             <div className="rounded-2xl border border-mist bg-bone p-5">
-              <p className="text-sm font-bold text-ink">Para empleadores/as</p>
-              <p className="mt-1.5 text-sm leading-relaxed text-ink/70">
-                Registra a tu trabajadora, ves el desglose antes de confirmar y
+              <h3 className="text-sm font-bold text-ink">
+                Para empleadores/as
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink/75">
+                Registras a tu trabajadora, ves el desglose antes de confirmar y
                 pagas desde un solo lugar.
               </p>
             </div>
             <div className="rounded-2xl border border-mist bg-bone p-5">
-              <p className="text-sm font-bold text-ink">Para trabajadoras</p>
-              <p className="mt-1.5 text-sm leading-relaxed text-ink/70">
-                Elige cuánto ahorrar para emergencias, pide adelantos sin
-                intereses y comparte tu pasaporte.
+              <h3 className="text-sm font-bold text-ink">Para trabajadoras</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink/75">
+                Eliges cuánto ahorrar para emergencias, pides adelantos sin
+                intereses y compartes tu pasaporte. Por ahora el dinero llega en
+                USDC a tu billetera; el retiro a pesos en efectivo todavía no
+                está integrado.
               </p>
             </div>
           </div>
         </section>
 
-        {/* ACTO 3: Cada pago es un ladrillo */}
+        {/* 3 · Every payment is a brick */}
         <section
           ref={act3Ref}
           id="historial"
           data-act="3"
           data-scene-act="3"
-          className="relative z-10 col-start-1 row-start-4 px-6 py-16 lg:col-start-2 lg:row-start-3 lg:flex lg:min-h-[100svh] lg:flex-col lg:justify-center lg:px-0 lg:py-28 lg:pr-10"
+          className="relative z-10 col-start-1 row-start-4 scroll-mt-20 px-6 py-16 lg:col-start-2 lg:row-start-3 lg:flex lg:min-h-[80svh] lg:flex-col lg:justify-center lg:px-0 lg:py-24 lg:pr-10"
         >
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-coral">
-            Acto 03 · El historial
-          </p>
           <KineticText
             variant="drop"
-            className="mt-3 text-[clamp(2.1rem,4vw,3.35rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-ink"
+            className="text-[clamp(2.1rem,4vw,3.35rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-ink"
             segments={[
               { text: "Cada pago es un " },
-              { text: "ladrillo.", className: "text-coral" },
+              { text: "ladrillo.", className: "text-coral-ink" },
             ]}
           />
-          <p className="mt-5 max-w-xl text-base leading-relaxed text-ink/70">
+          <p className="mt-5 max-w-xl text-base leading-relaxed text-ink/75">
             Cada sueldo queda registrado en el contrato con su fecha y su
-            desglose. Nadie lo puede borrar ni inventar: pago a pago, se
-            construye una casa que antes no existía en ningún banco.
+            desglose. Nadie lo puede borrar ni inventar: pago a pago, construyes
+            una casa que antes no existía en ningún banco.
           </p>
 
-          {demo && (
+          {demo ? (
             <>
               <AnimeReveal>
                 <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-mist bg-mist sm:grid-cols-4">
@@ -590,7 +673,7 @@ export function LandingStory({ demo }: { demo: LandingDemo | null }) {
                       data-anime=""
                       className="bg-white p-4"
                     >
-                      <dt className="text-[11px] font-semibold uppercase tracking-wider text-ink/55">
+                      <dt className="text-xs font-semibold text-ink/70">
                         {item.label}
                       </dt>
                       <dd className="dp-tnum mt-1.5 text-lg font-bold text-ink">
@@ -600,78 +683,66 @@ export function LandingStory({ demo }: { demo: LandingDemo | null }) {
                   ))}
                 </dl>
               </AnimeReveal>
-              <p className="mt-3 text-xs text-ink/55">
+              <p className="mt-3 text-xs text-ink/70">
                 Trabajadora de demostración en Stellar Testnet ·{" "}
                 {demo.history.totalIncome} USDC cobrados en total.
               </p>
             </>
+          ) : (
+            <p
+              role="status"
+              className="mt-8 rounded-2xl border border-mist bg-white p-4 text-sm text-ink/80"
+            >
+              {LIVE_READ_FAILED}
+            </p>
           )}
         </section>
 
-        {/* ACTO 4: El pasaporte en modo tinta oscuro */}
+        {/* 4 · The passport */}
         <section
           ref={act4Ref}
           id="pasaporte"
           data-act="4"
           data-scene-act="4"
-          className="relative z-10 col-start-1 row-start-5 px-6 py-16 text-bone lg:col-start-2 lg:row-start-4 lg:flex lg:min-h-[120svh] lg:flex-col lg:justify-center lg:px-0 lg:py-28 lg:pr-10"
+          className="relative z-10 col-start-1 row-start-5 scroll-mt-20 px-6 py-16 text-bone lg:col-start-2 lg:row-start-4 lg:flex lg:min-h-[90svh] lg:flex-col lg:justify-center lg:px-0 lg:py-24 lg:pr-10"
         >
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-coral">
-            Acto 04 · El pasaporte
-          </p>
           <KineticText
             variant="scrub"
-            className="mt-3 text-[clamp(2.1rem,4vw,3.35rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-bone"
+            className="text-[clamp(2.1rem,4vw,3.35rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-bone"
             segments={[
               { text: "Tu historial te pertenece. " },
               { text: "Verificable por cualquiera.", className: "text-coral" },
             ]}
           />
-          <p className="mt-5 max-w-xl text-base leading-relaxed text-bone/75">
-            El pasaporte lee los datos directamente del contrato público en
-            Stellar. Un banco, una tienda o un nuevo empleador puede comprobar
-            tu cumplimiento sin pedirte intermediarios.
+          <p className="mt-5 max-w-xl text-base leading-relaxed text-bone/80">
+            Tu pasaporte se lee directamente del contrato público en Stellar. Un
+            banco, una tienda o un nuevo empleador/a puede comprobar tu
+            cumplimiento sin pedirte papeles ni intermediarios.
           </p>
 
-          <dl className="mt-8 grid gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-bone/12 bg-ink-soft p-4">
-              <dt className="text-xs font-semibold uppercase tracking-wider text-bone/55">
-                Acceso
-              </dt>
-              <dd className="mt-1.5 text-sm font-bold text-bone">
-                Link público sin cuenta
-              </dd>
-            </div>
-            <div className="rounded-2xl border border-bone/12 bg-ink-soft p-4">
-              <dt className="text-xs font-semibold uppercase tracking-wider text-bone/55">
-                Escala
-              </dt>
-              <dd className="dp-tnum mt-1.5 text-sm font-bold text-bone">
-                Score 0–1000 y Nivel
-              </dd>
-            </div>
-            <div className="rounded-2xl border border-bone/12 bg-ink-soft p-4">
-              <dt className="text-xs font-semibold uppercase tracking-wider text-bone/55">
-                Respaldo
-              </dt>
-              <dd className="mt-1.5 text-sm font-bold text-bone">
-                Verificable en Stellar
-              </dd>
-            </div>
-          </dl>
+          <ul className="mt-8 divide-y divide-bone/10 border-y border-bone/10 text-sm text-bone/85">
+            <li className="py-3">
+              Se abre con un link público, sin crear una cuenta.
+            </li>
+            <li className="py-3">Puntaje de 0 a 1000 y un nivel de A a D.</li>
+            <li className="py-3">
+              Cualquiera puede repetir la consulta al contrato y obtener lo
+              mismo.
+            </li>
+          </ul>
 
           <div className="mt-9 flex flex-wrap items-center gap-4">
             <Link
-              href={`/passport/${DEMO_PASSPORT_ADDRESS}`}
-              className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-bone px-6 py-3 text-sm font-bold text-ink transition hover:bg-bone/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
+              href={`/passport/${demoWorker}`}
+              className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-coral px-6 py-3 text-sm font-bold text-ink transition hover:bg-coral/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bone"
             >
-              <RollLabel>Ver pasaporte real en vivo →</RollLabel>
+              <RollLabel>Ver un pasaporte real →</RollLabel>
             </Link>
             <Link
               href="/worker"
-              className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-bone/20 px-6 py-3 text-sm font-semibold text-bone transition hover:border-coral hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
+              className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-bone/25 px-6 py-3 text-sm font-semibold text-bone transition hover:border-bone/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
             >
-              Ir a app trabajadora
+              Abrir mi app de trabajadora
             </Link>
           </div>
         </section>
@@ -683,6 +754,40 @@ export function LandingStory({ demo }: { demo: LandingDemo | null }) {
           ["Del trabajo informal", "al historial", "verificable"],
         ]}
       />
+      {/* Closing ask: the employer acts first. */}
+      <section
+        aria-labelledby="cierre-titulo"
+        className="bg-ink px-6 pb-20 pt-4 text-bone"
+      >
+        <div className="mx-auto flex max-w-6xl flex-col gap-6 border-t border-bone/10 pt-12 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <h2
+              id="cierre-titulo"
+              className="text-[clamp(1.9rem,3.4vw,2.75rem)] font-extrabold leading-[1.05] tracking-[-0.025em]"
+            >
+              ¿Pagas a una trabajadora del hogar?
+            </h2>
+            <p className="mt-3 text-base leading-relaxed text-bone/80">
+              Registra la relación, paga el primer sueldo y su historial empieza
+              hoy. Ves el desglose exacto antes de confirmar.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link
+              href="/employer"
+              className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-coral px-6 py-3 text-sm font-bold text-ink transition hover:bg-coral/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bone"
+            >
+              <RollLabel>Pagar el primer sueldo</RollLabel>
+            </Link>
+            <Link
+              href="/worker"
+              className={`${INLINE_LINK} text-sm text-bone decoration-coral`}
+            >
+              Soy trabajadora →
+            </Link>
+          </div>
+        </div>
+      </section>
     </>
   );
 }

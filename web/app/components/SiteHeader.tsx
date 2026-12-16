@@ -3,18 +3,18 @@ import Link from "next/link";
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-mist bg-bone/85 backdrop-blur-md print:hidden">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-3">
+    <header className="sticky top-0 z-40 border-b border-mist bg-bone print:hidden">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
         <Link
           href="/"
-          className="inline-flex min-h-11 items-center gap-2.5 text-lg font-bold tracking-tight text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 text-base font-bold tracking-tight text-ink sm:text-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
         >
           <Image
             src="/brand/mark.svg"
             alt=""
             aria-hidden="true"
-            width={40}
-            height={29}
+            width={34}
+            height={25}
             unoptimized
             priority
           />
@@ -22,23 +22,17 @@ export function SiteHeader() {
         </Link>
         <nav
           aria-label="Principal"
-          className="flex items-center gap-2 text-sm font-medium text-ink/75 sm:gap-4"
+          className="flex items-center gap-0.5 text-[13px] font-medium text-ink/80 sm:gap-3 sm:text-sm"
         >
           <Link
-            href="/"
-            className="inline-flex min-h-11 items-center rounded-xl px-2.5 transition hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
-          >
-            Inicio
-          </Link>
-          <Link
             href="/employer"
-            className="inline-flex min-h-11 items-center rounded-xl px-2.5 transition hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
+            className="inline-flex min-h-11 items-center rounded-xl px-2 transition hover:text-coral-ink sm:px-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
           >
             Empleador/a
           </Link>
           <Link
             href="/worker"
-            className="inline-flex min-h-11 items-center rounded-xl px-2.5 transition hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
+            className="inline-flex min-h-11 items-center rounded-xl px-2 transition hover:text-coral-ink sm:px-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
           >
             Trabajadora
           </Link>

@@ -26,6 +26,7 @@ async function loadDemo(): Promise<LandingDemo | null> {
     const share = (part: bigint | number) => Number(part) / gross;
     return {
       worker: DEMO_WORKER,
+      readAt: Date.now(),
       score: profile.score,
       tier: profile.tier,
       bars: [
@@ -61,5 +62,5 @@ async function loadDemo(): Promise<LandingDemo | null> {
 }
 
 export default async function LandingPage() {
-  return <LandingStory demo={await loadDemo()} />;
+  return <LandingStory demo={await loadDemo()} demoWorker={DEMO_WORKER} />;
 }

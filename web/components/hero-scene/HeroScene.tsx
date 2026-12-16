@@ -105,6 +105,9 @@ export default function HeroScene({ splits, labels, onReady, onFail }: Props) {
       progress += (target - progress) * (1 - Math.exp(-dt * 6));
       const out = controller.update(progress, elapsed);
       stage?.style.setProperty("--dp-handoff", out.handoff.toFixed(3));
+      if (stage && stage.dataset.sceneAct !== String(out.act)) {
+        stage.dataset.sceneAct = String(out.act);
+      }
       const handedOff = out.handoff > 0.6;
       if (stage && handedOff !== (stage.dataset.handoff === "1")) {
         stage.dataset.handoff = handedOff ? "1" : "0";
