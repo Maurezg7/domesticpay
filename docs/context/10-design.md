@@ -3,12 +3,37 @@
 > Fuente de verdad visual para la web. Todas las tareas de `web/` la siguen.
 > Objetivo: una interfaz **hermosa, cálida y confiable**, con **profundidad 3D donde aporta significado**, y **liviana**.
 
+## v2 — Escena insignia "Cada pago es un ladrillo" (16/12/2026, reemplaza la prohibición de WebGL **solo en la landing**)
+
+Los sitios campeones (Igloo Inc, Site of the Year 2024 de Awwwards; Lusion v3, SOTY 2023) no usan cards con tilt:
+construyen **un único mundo 3D en tiempo real que es la metáfora de la marca**, y el scroll narra dentro de ese mundo.
+Las cards CSS se quedan para el resto de la web; la landing tiene una escena insignia.
+
+**Historia (scroll de 4 actos, en una sola escena WebGL fija detrás del contenido):**
+1. **Llega el sueldo** — una gota de luz coral cae sobre fondo `bone`, con partículas suaves.
+2. **Se divide** — al tocar el techo del logo (los mismos trazos de `brand/mark.svg`, como tubos 3D con terminaciones redondas) la luz se separa en 3 corrientes:
+   repago (vuelve al empleador, `ink`), fondo de emergencia (llena un frasco de vidrio, `coral`) y neto (llega a la trabajadora, `bone` luminoso).
+   Los montos que aparecen junto a cada corriente son los del pago real que lee `app/page.tsx` (nunca inventados).
+3. **El historial se construye** — cada pago real del historial es un bloque que se apila; los bloques arman la casa del logo en 3D.
+4. **El pasaporte** — la casa terminada se aplana y gira hasta convertirse en la credencial con el score real; la transición entrega al pasaporte HTML.
+
+**Reglas técnicas:**
+- `three` (sin react-three-fiber), con imports puntuales para tree-shaking. Geometría **procedural** (tubos con los paths del logo, cajas redondeadas, un cilindro para el frasco): cero modelos que descargar. Material del frasco: `MeshPhysicalMaterial` con `transmission`.
+- Carga **diferida** con `next/dynamic` (`ssr: false`) y solo después del primer pintado (`requestIdleCallback`). El LCP sigue siendo el titular HTML.
+- Presupuesto: chunk de la escena **≤ 180 KB gzip**; el resto de las rutas no lo descarga. 60 fps en una laptop integrada; `devicePixelRatio` tope 1.75.
+- El scroll mueve una línea de tiempo (0 → 1) con `requestAnimationFrame` y lerp. **Sin scroll-jacking**: el scroll es nativo.
+- **Fallback** (`prefers-reduced-motion`, sin WebGL, `navigator.hardwareConcurrency <= 4` o `saveData`): imagen estática `public/brand/mark-3d-960.webp` (render de Blender). El contenido HTML es idéntico en los dos casos.
+- La escena pausa cuando sale del viewport o la pestaña está oculta.
+- Texto siempre en HTML (accesible y traducible) por encima del canvas; nada de texto importante dentro de WebGL.
+
+**Blender** (`~/.local/opt/blender-4.5.17-linux-x64/blender`, script de referencia `brand/render_mark.py`): para el póster de fallback, la imagen OG y los estados vacíos, renderizados con la misma luz y paleta que la escena.
+
 ## Principios
 
 1. **Dignidad antes que "cripto".** Nada de neones, gradientes arcoíris ni jerga. Se tiene que sentir como una app bancaria premium, pero cálida.
 2. **El 3D cuenta algo.** Cada efecto 3D representa algo del producto (el pasaporte es una credencial física, el sueldo se divide en capas). Nunca decoración gratuita.
 3. **Liviano.** 3D con **CSS** (`perspective`, `transform-style: preserve-3d`, `rotateX/Y`, `translateZ`) y un poco de JS para seguir el puntero.
-   **Prohibido**: Three.js, react-three-fiber, Spline, Lottie y librerías de animación pesadas. Si hace falta orquestar animaciones, `motion` (ex Framer Motion) solo con `LazyMotion` + `domAnimation`.
+   **Prohibido fuera de la escena insignia de la landing (ver v2)**: Three.js, react-three-fiber, Spline, Lottie y librerías de animación pesadas. Si hace falta orquestar animaciones, `motion` (ex Framer Motion) solo con `LazyMotion` + `domAnimation`.
    Meta: First Load JS de cada ruta < 150 KB; Lighthouse Performance ≥ 90 en mobile.
 4. **Mobile-first en `/worker`.** En celular, el 3D se reduce a efectos al tocar y al scrollear (sin tilt por puntero) y nunca bloquea una acción.
 5. **Accesible.** Contraste AA, foco visible, botones ≥ 44 px, `aria-live` en confirmaciones.
