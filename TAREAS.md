@@ -30,7 +30,7 @@ Cada tarea termina con `cargo test` y `cargo clippy --all-targets -- -D warnings
 ## Próximas fases (esperan datos del humano; todavía no son tareas ejecutables)
 
 - ✅ Stellar CLI 30.1.0 instalado en ~/.local/bin desde la release oficial (16 dic); `stellar contract build` OK (wasm 25.5K). pnpm 12 instalado (15 dic).
-- ✅ [constructor] Día 6 (H2): `scripts/deploy.sh`, `scripts/bindings.sh` y `scripts/smoke-test.sh`; deploy en testnet (`CCPA5MLQ...QKYAM`, ver `deployments/testnet.json`), bindings en `web/packages/domesticpay`, register_employment + deposit_salary probados on-chain (16 dic). USDC del DEX de testnet (el faucet de Circle no lista Stellar). Pendiente: probar adelantos y retiro por CLI en `scripts/seed-demo.sh` (H5).
+- ✅ [constructor] Día 6 (H2): `scripts/deploy.sh`, `scripts/bindings.sh` y `scripts/smoke-test.sh`; deploy en testnet (`CCPA5MLQ...QKYAM`, ver `deployments/testnet.json`), bindings en `web/packages/domesticpay`, register_employment + deposit_salary probados on-chain (16 dic). USDC del DEX de testnet (el faucet de Circle no lista Stellar). `scripts/e2e-advance.sh` prueba on-chain adelanto, repago automático, cambio de ratio y retiro (todo OK). Pendiente: `seed-demo.sh` con los perfiles de la demo (H5).
 - ⏸ [constructor] Días 7-8 (H3): Next.js + Tailwind + bindings, Wallets Kit, `/employer` y `/worker` con Freighter, deploy en Vercel. Necesita: nombre en Vercel.
 - ⏸ [constructor] Días 9-10 (H4): passkeys con Smart Account Kit y `/api/send` al relayer. Necesita: `RELAYER_API_KEY`, `accountWasmHash` y `webauthnVerifierAddress` de fuentes oficiales.
 - ⏸ [constructor] Día 12 (H5): `/passport/[address]` + QR y `scripts/seed-demo.sh`.
