@@ -3,8 +3,8 @@ import { CONTRACT_ID, EXPLORER_CONTRACT_URL, NETWORK } from "@/lib/contract";
 
 export function SiteFooter() {
   return (
-    <footer className="mt-auto bg-tinta text-hueso/70">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 md:flex-row md:items-end md:justify-between">
+    <footer className="mt-auto border-t border-bone/10 bg-ink text-bone/75 print:hidden">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-12 md:flex-row md:items-end md:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
             <Image
@@ -15,14 +15,14 @@ export function SiteFooter() {
               height={24}
               unoptimized
             />
-            <p className="text-lg font-bold text-hueso">DomesticPay</p>
+            <p className="text-lg font-bold text-bone">DomesticPay</p>
           </div>
-          <p className="mt-1 max-w-sm text-sm text-hueso/60">
+          <p className="mt-1.5 max-w-sm text-sm text-bone/65">
             Del trabajo informal al historial crediticio verificable.
           </p>
         </div>
         <div className="max-w-xl text-sm">
-          <p className="font-semibold text-hueso/90">
+          <p className="font-semibold text-bone/90">
             Contrato público en Stellar{" "}
             {NETWORK === "testnet" ? "Testnet" : NETWORK}
           </p>
@@ -33,7 +33,7 @@ export function SiteFooter() {
             href={EXPLORER_CONTRACT_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-2 inline-flex items-center gap-1 font-medium text-coral underline-offset-4 hover:underline"
+            className="mt-2 inline-flex min-h-11 items-center gap-1 font-medium text-coral underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
           >
             Ver contrato en stellar.expert
             <span aria-hidden="true">↗</span>

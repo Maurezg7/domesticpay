@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import type { CreditProfile } from "domesticpay";
+import { CopyButton } from "@/components/copy-button";
+import { TiltCard } from "@/components/tilt-card";
 import {
   CONTRACT_ID,
   EXPLORER_CONTRACT_URL,
@@ -10,7 +12,7 @@ import {
   isValidStellarAddress,
 } from "@/lib/contract";
 import { contractErrorMessage } from "@/lib/errors";
-import { bpsToPercent, formatBps, formatUsdc } from "@/lib/format";
+import { bpsToPercent, formatBps, stroopsToUsdc } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -30,27 +32,27 @@ const TIER_INFO: Record<string, { label: string; hint: string; badge: string }> 
     A: {
       label: "Nivel A",
       hint: "Historial excelente",
-      badge: "border-tinta bg-tinta text-hueso",
+      badge: "border-coral/50 bg-coral text-ink",
     },
     B: {
       label: "Nivel B",
       hint: "Muy buen historial",
-      badge: "border-coral bg-coral text-tinta",
+      badge: "border-bone/30 bg-bone text-ink",
     },
     C: {
       label: "Nivel C",
       hint: "Historial en camino",
-      badge: "border-coral/50 bg-coral/15 text-tinta",
+      badge: "border-coral/40 bg-coral/20 text-bone",
     },
     D: {
       label: "Nivel D",
       hint: "Historial inicial",
-      badge: "border-tinta/20 bg-tinta/10 text-tinta",
+      badge: "border-bone/25 bg-bone/10 text-bone",
     },
     NEW: {
       label: "Nuevo",
       hint: "Aún sin historial suficiente",
-      badge: "border-tinta/20 bg-white text-tinta",
+      badge: "border-bone/25 bg-ink-soft text-bone",
     },
   };
 
@@ -109,13 +111,13 @@ function buildBars(profile: CreditProfile) {
       label: "Puntualidad",
       detail: `${profile.on_time_deposits} de ${profile.total_deposits} ${paymentsWord} a tiempo`,
       bps: clampBps(profile.punctuality_bps),
-      color: "bg-tinta",
+      color: "bg-success",
     },
     {
       label: "Antigüedad",
       detail: `${profile.total_deposits} de 12 ${paymentsWord}`,
       bps: clampBps(tenureBps),
-      color: "bg-tinta/60",
+      color: "bg-ink",
     },
     {
       label: "Repago",
@@ -128,9 +130,9 @@ function buildBars(profile: CreditProfile) {
     },
     {
       label: "Ahorro",
-      detail: `${formatUsdc(profile.vault_balance)} en tu fondo de emergencia`,
+      detail: `${stroopsToUsdc(profile.vault_balance)} USDC en tu fondo de emergencia`,
       bps: savingsBps,
-      color: "bg-coral/60",
+      color: "bg-coral/65",
     },
   ];
 }
@@ -144,18 +146,18 @@ export default async function PassportPage({ params }: PageProps) {
       <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-20">
         <div
           role="alert"
-          className="rounded-3xl border border-coral/40 bg-coral/10 p-8"
+          className="rounded-3xl border border-coral/40 bg-coral/10 p-8 dp-shadow-layered"
         >
-          <p className="text-sm font-semibold uppercase tracking-wide text-tinta">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink">
             Pasaporte crediticio
           </p>
-          <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-tinta">
+          <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-ink">
             No pudimos mostrar este pasaporte
           </h1>
-          <p className="mt-4 leading-relaxed text-tinta/80">{result.error}</p>
+          <p className="mt-4 leading-relaxed text-ink/80">{result.error}</p>
           <Link
             href="/"
-            className="mt-6 inline-flex min-h-11 items-center rounded-xl border border-tinta/20 bg-white px-5 py-2.5 text-sm font-semibold text-tinta hover:border-coral hover:text-coral"
+            className="mt-6 inline-flex min-h-11 items-center rounded-xl border border-ink/20 bg-white px-5 py-2.5 text-sm font-semibold text-ink transition hover:border-coral hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
           >
             Volver al inicio
           </Link>
@@ -170,7 +172,7 @@ export default async function PassportPage({ params }: PageProps) {
   const tier = TIER_INFO[tierKey] ?? {
     label: `Nivel ${tierKey}`,
     hint: "Datos del contrato",
-    badge: "border-tinta/20 bg-tinta/10 text-tinta",
+    badge: "border-bone/25 bg-ink-soft text-bone",
   };
   const bars = buildBars(profile);
   const issuedAt = formatIssuedAt(profile.issued_at_timestamp);
@@ -178,254 +180,299 @@ export default async function PassportPage({ params }: PageProps) {
   const cliCommand = `stellar contract invoke --id ${CONTRACT_ID} --network ${NETWORK} -- get_credit_profile --worker ${address}`;
 
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-12 print:max-w-none print:px-0">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <Link
-          href="/"
-          className="text-sm font-medium text-tinta/70 hover:text-coral"
-        >
-          ← Volver al inicio
-        </Link>
-        <span className="rounded-full border border-coral/40 bg-coral/10 px-3 py-1 text-xs font-semibold text-tinta">
-          Datos públicos · Stellar {NETWORK === "testnet" ? "Testnet" : NETWORK}
-        </span>
-      </div>
+    <main className="flex-1 print:bg-white">
+      {/* Dark Ink Showcase Stage for the 3D Credential */}
+      <section className="relative bg-ink pb-16 pt-10 text-bone sm:pb-20 sm:pt-12 print:bg-white print:pb-6 print:pt-0 print:text-ink">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_70%_20%,rgba(232,113,90,0.16),transparent_52%)] print:hidden"
+        />
 
-      <article className="overflow-hidden rounded-3xl border border-tinta/10 bg-white shadow-xl print:border-tinta/30 print:shadow-none">
-        <div className="h-2 bg-gradient-to-r from-tinta via-tinta/80 to-coral" />
-
-        <div className="p-6 sm:p-10">
-          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-tinta/10 pb-6">
-            <div>
-              <div className="flex items-center gap-2">
-                <Image
-                  src="/brand/mark.svg"
-                  alt=""
-                  aria-hidden="true"
-                  width={28}
-                  height={20}
-                  unoptimized
-                />
-                <p className="text-xs font-semibold uppercase tracking-wide text-tinta/70">
-                  DomesticPay · Pasaporte crediticio
-                </p>
-              </div>
-              <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-tinta sm:text-4xl">
-                Historial verificable
-              </h1>
-              <p className="mt-2 font-mono text-xs text-tinta/60" title={address}>
-                Titular: {shortAddress}
-              </p>
-            </div>
-            <div className="text-left sm:text-right">
-              <p className="text-xs font-semibold uppercase tracking-wide text-tinta/50">
-                Modelo de score
-              </p>
-              <p className="mt-1 text-sm font-semibold text-tinta/80">
-                Versión {profile.version}
-              </p>
-            </div>
-          </header>
-
-          <section
-            aria-label="Score crediticio"
-            className="grid gap-6 py-8 sm:grid-cols-[1fr_auto] sm:items-end"
-          >
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-wide text-tinta/60">
-                Score crediticio
-              </p>
-              <p className="mt-2 flex items-baseline gap-2">
-                <span className="text-7xl font-black leading-none tracking-tight text-tinta">
-                  {profile.score}
-                </span>
-                <span className="text-lg font-semibold text-tinta/50">
-                  / 1000
-                </span>
-              </p>
-            </div>
-            <div
-              className={`rounded-2xl border px-6 py-4 text-center ${tier.badge}`}
+        <div className="relative mx-auto max-w-4xl px-6 print:max-w-none print:px-0">
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-3 print:hidden">
+            <Link
+              href="/"
+              className="inline-flex min-h-11 items-center text-sm font-medium text-bone/75 transition hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
             >
-              <p className="text-xs font-semibold uppercase tracking-wide">
-                {tier.label}
-              </p>
-              <p
-                className={`mt-1 font-black leading-none ${
-                  tierKey.length > 1 ? "text-3xl" : "text-5xl"
-                }`}
-              >
-                {tierKey}
-              </p>
-              <p className="mt-2 text-xs font-medium">{tier.hint}</p>
-            </div>
-          </section>
+              ← Volver al inicio
+            </Link>
+            <span className="rounded-full border border-bone/15 bg-ink-soft px-3.5 py-1.5 text-xs font-semibold text-bone/85">
+              Datos públicos · Stellar{" "}
+              {NETWORK === "testnet" ? "Testnet" : NETWORK}
+            </span>
+          </div>
 
-          <section
-            aria-label="Componentes del score"
-            className="border-t border-tinta/10 pt-8"
+          <TiltCard
+            introSpin
+            maxTilt={10}
+            className="overflow-hidden rounded-3xl border border-bone/15 bg-gradient-to-br from-ink-soft via-ink to-[#091220] text-bone dp-shadow-card-ink print:border-ink/30 print:bg-white print:bg-none print:text-ink print:shadow-none"
           >
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-tinta/60">
-              Tus cuatro pilares
-            </h2>
-            <div className="mt-5 grid gap-x-8 gap-y-6 sm:grid-cols-2">
-              {bars.map((bar) => {
-                const percent = bpsToPercent(bar.bps);
-                return (
-                  <div key={bar.label}>
-                    <div className="flex items-baseline justify-between gap-3">
-                      <p className="text-sm font-semibold text-tinta">
-                        {bar.label}
-                      </p>
-                      <span className="text-sm font-bold text-tinta/80">
-                        {formatBps(bar.bps)}
-                      </span>
-                    </div>
-                    <div
-                      className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-tinta/10"
-                      role="progressbar"
-                      aria-label={bar.label}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={Math.round(percent)}
-                    >
-                      <div
-                        className={`h-full rounded-full ${bar.color}`}
-                        style={{ width: `${percent}%` }}
-                      />
-                    </div>
-                    <p className="mt-2 text-xs text-tinta/60">{bar.detail}</p>
+            <div className="h-1.5 bg-gradient-to-r from-bone/40 via-coral to-coral/70 print:hidden" />
+
+            <div className="p-6 sm:p-10">
+              <header className="flex flex-wrap items-start justify-between gap-4 border-b border-bone/10 pb-6 print:border-ink/15 dp-z-14">
+                <div>
+                  <div className="flex items-center gap-2.5">
+                    <Image
+                      src="/brand/mark-light.svg"
+                      alt=""
+                      aria-hidden="true"
+                      width={28}
+                      height={20}
+                      unoptimized
+                      className="print:hidden"
+                    />
+                    <Image
+                      src="/brand/mark.svg"
+                      alt=""
+                      aria-hidden="true"
+                      width={28}
+                      height={20}
+                      unoptimized
+                      className="hidden print:block"
+                    />
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-bone/70 print:text-ink/70">
+                      DomesticPay · Pasaporte crediticio
+                    </p>
                   </div>
-                );
-              })}
-            </div>
-          </section>
+                  <h1 className="mt-2.5 text-3xl font-extrabold tracking-[-0.02em] text-bone sm:text-4xl print:text-ink">
+                    Historial verificable
+                  </h1>
+                  <p
+                    className="mt-2 font-mono text-xs text-bone/60 print:text-ink/60"
+                    title={address}
+                  >
+                    Titular: {shortAddress}
+                  </p>
+                </div>
+                <div className="text-left sm:text-right">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-bone/50 print:text-ink/50">
+                    Modelo de score
+                  </p>
+                  <p className="dp-tnum mt-1 text-sm font-semibold text-bone/85 print:text-ink">
+                    Versión {profile.version}
+                  </p>
+                </div>
+              </header>
 
-          <section
-            aria-label="Métricas"
-            className="mt-10 border-t border-tinta/10 pt-8"
-          >
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-tinta/60">
-              Métricas del historial
-            </h2>
-            <dl className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <div className="rounded-2xl border border-tinta/10 bg-hueso p-4">
-                <dt className="text-xs font-medium text-tinta/60">
-                  Pagos totales
-                </dt>
-                <dd className="mt-1 text-2xl font-bold text-tinta">
-                  {profile.total_deposits}
-                </dd>
-                <p className="mt-1 text-xs text-tinta/60">
-                  {profile.on_time_deposits} a tiempo
-                </p>
-              </div>
-              <div className="rounded-2xl border border-tinta/10 bg-hueso p-4">
-                <dt className="text-xs font-medium text-tinta/60">
-                  Ingreso promedio
-                </dt>
-                <dd className="mt-1 text-xl font-bold leading-tight text-tinta sm:text-2xl">
-                  {formatUsdc(profile.avg_income)}
-                </dd>
-                <p className="mt-1 text-xs text-tinta/60">por pago</p>
-              </div>
-              <div className="rounded-2xl border border-tinta/10 bg-hueso p-4">
-                <dt className="text-xs font-medium text-tinta/60">
-                  Empleadores activos
-                </dt>
-                <dd className="mt-1 text-2xl font-bold text-tinta">
-                  {profile.active_employers}
-                </dd>
-                <p className="mt-1 text-xs text-tinta/60">
-                  {profile.active_employers === 1
-                    ? "relación activa"
-                    : "relaciones activas"}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-tinta/10 bg-hueso p-4">
-                <dt className="text-xs font-medium text-tinta/60">
-                  Adelantos repagados
-                </dt>
-                <dd className="mt-1 text-2xl font-bold text-tinta">
-                  {profile.advances_repaid}
-                </dd>
-                <p className="mt-1 text-xs text-tinta/60">
-                  {profile.advances_taken > 0
-                    ? `de ${profile.advances_taken} pedidos`
-                    : "sin adelantos pedidos"}
-                </p>
-              </div>
-            </dl>
+              <section
+                aria-label="Score crediticio"
+                className="grid gap-6 py-8 sm:grid-cols-[1fr_auto] sm:items-end"
+              >
+                <div className="dp-z-36">
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-bone/60 print:text-ink/60">
+                    Score crediticio
+                  </p>
+                  <p className="dp-tnum mt-2 flex items-baseline gap-2.5">
+                    <span className="text-7xl font-black leading-none tracking-[-0.03em] text-bone drop-shadow-[0_8px_20px_rgba(0,0,0,0.35)] sm:text-8xl print:text-ink print:drop-shadow-none">
+                      {profile.score}
+                    </span>
+                    <span className="text-lg font-semibold text-bone/45 print:text-ink/50">
+                      / 1000
+                    </span>
+                  </p>
+                </div>
+                <div
+                  className={`dp-z-24 rounded-2xl border px-6 py-4 text-center print:border-ink print:bg-bone print:text-ink ${tier.badge}`}
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em]">
+                    {tier.label}
+                  </p>
+                  <p
+                    className={`mt-1 font-black leading-none ${
+                      tierKey.length > 1 ? "text-3xl" : "text-5xl"
+                    }`}
+                  >
+                    {tierKey}
+                  </p>
+                  <p className="mt-2 text-xs font-medium opacity-90">
+                    {tier.hint}
+                  </p>
+                </div>
+              </section>
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-tinta/10 px-4 py-3 text-sm text-tinta/70">
-              <span>
-                Emitido en el ledger{" "}
-                <span className="font-mono font-semibold text-tinta">
-                  {profile.issued_at_ledger}
+              <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-bone/10 pt-4 text-xs text-bone/65 print:border-ink/15 print:text-ink/70 dp-z-14">
+                <span>
+                  Emitido en el ledger{" "}
+                  <span className="dp-tnum font-mono font-semibold text-bone print:text-ink">
+                    {profile.issued_at_ledger}
+                  </span>
                 </span>
-              </span>
-              <span className="text-xs text-tinta/60">{issuedAt}</span>
+                <span>{issuedAt}</span>
+              </footer>
+            </div>
+          </TiltCard>
+        </div>
+      </section>
+
+      {/* Bone Details & Verification Section */}
+      <section className="bg-bone py-12 sm:py-16 print:bg-white print:py-6">
+        <div className="mx-auto max-w-4xl space-y-8 px-6 print:max-w-none print:px-0">
+          <article className="rounded-3xl border border-mist bg-white p-6 dp-shadow-layered sm:p-10 print:border-ink/20 print:shadow-none">
+            <section aria-label="Componentes del score">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-ink/60">
+                Tus cuatro pilares
+              </h2>
+              <div className="mt-6 grid gap-x-8 gap-y-6 sm:grid-cols-2">
+                {bars.map((bar) => {
+                  const percent = bpsToPercent(bar.bps);
+                  return (
+                    <div key={bar.label}>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <p className="text-sm font-bold text-ink">
+                          {bar.label}
+                        </p>
+                        <span className="dp-tnum text-sm font-bold text-ink/85">
+                          {formatBps(bar.bps)}
+                        </span>
+                      </div>
+                      <div
+                        className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-mist"
+                        role="progressbar"
+                        aria-label={bar.label}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round(percent)}
+                      >
+                        <div
+                          className={`h-full rounded-full transition-[width] duration-500 ${bar.color}`}
+                          style={{ width: `${percent}%` }}
+                        />
+                      </div>
+                      <p className="mt-2 text-xs text-ink/60">{bar.detail}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section
+              aria-label="Métricas"
+              className="mt-10 border-t border-mist pt-8"
+            >
+              <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-ink/60">
+                Métricas del historial
+              </h2>
+              <dl className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <div className="rounded-2xl border border-mist bg-bone p-4">
+                  <dt className="text-xs font-medium text-ink/60">
+                    Pagos totales
+                  </dt>
+                  <dd className="dp-tnum mt-1 text-2xl font-bold text-ink">
+                    {profile.total_deposits}
+                  </dd>
+                  <p className="mt-1 text-xs text-ink/60">
+                    {profile.on_time_deposits} a tiempo
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-mist bg-bone p-4">
+                  <dt className="text-xs font-medium text-ink/60">
+                    Ingreso promedio
+                  </dt>
+                  <dd className="dp-tnum mt-1 flex items-baseline gap-1 text-xl font-bold leading-tight text-ink sm:text-2xl">
+                    <span>{stroopsToUsdc(profile.avg_income)}</span>
+                    <span className="text-xs font-semibold text-ink/50">
+                      USDC
+                    </span>
+                  </dd>
+                  <p className="mt-1 text-xs text-ink/60">por pago</p>
+                </div>
+                <div className="rounded-2xl border border-mist bg-bone p-4">
+                  <dt className="text-xs font-medium text-ink/60">
+                    Empleadores activos
+                  </dt>
+                  <dd className="dp-tnum mt-1 text-2xl font-bold text-ink">
+                    {profile.active_employers}
+                  </dd>
+                  <p className="mt-1 text-xs text-ink/60">
+                    {profile.active_employers === 1
+                      ? "relación activa"
+                      : "relaciones activas"}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-mist bg-bone p-4">
+                  <dt className="text-xs font-medium text-ink/60">
+                    Adelantos repagados
+                  </dt>
+                  <dd className="dp-tnum mt-1 text-2xl font-bold text-ink">
+                    {profile.advances_repaid}
+                  </dd>
+                  <p className="mt-1 text-xs text-ink/60">
+                    {profile.advances_taken > 0
+                      ? `de ${profile.advances_taken} pedidos`
+                      : "sin adelantos pedidos"}
+                  </p>
+                </div>
+              </dl>
+            </section>
+          </article>
+
+          <section className="rounded-3xl border border-mist bg-white p-6 dp-shadow-layered sm:p-8 print:border-ink/20 print:shadow-none">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-bold text-ink">
+                Verifícalo tú mismo
+              </h2>
+              <a
+                href={EXPLORER_CONTRACT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-coral underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
+              >
+                Ver contrato en stellar.expert ↗
+              </a>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-ink/70">
+              Este pasaporte se lee directamente del contrato público de
+              DomesticPay en Stellar{" "}
+              {NETWORK === "testnet" ? "Testnet" : NETWORK}. No necesitas iniciar
+              sesión ni conectar ninguna cuenta. El score y el nivel los calcula
+              el contrato; esta página solo los muestra.
+            </p>
+
+            <div className="mt-5 space-y-4 text-sm">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink/60">
+                  Contrato
+                </p>
+                <code className="mt-1 block break-all rounded-xl border border-mist bg-bone px-3 py-2.5 font-mono text-xs text-ink">
+                  {CONTRACT_ID}
+                </code>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink/60">
+                    Función llamada
+                  </p>
+                  <code className="mt-1 block rounded-xl border border-mist bg-bone px-3 py-2.5 font-mono text-xs text-ink">
+                    get_credit_profile
+                  </code>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink/60">
+                    Dirección de la trabajadora
+                  </p>
+                  <code className="mt-1 block break-all rounded-xl border border-mist bg-bone px-3 py-2.5 font-mono text-xs text-ink">
+                    {address}
+                  </code>
+                </div>
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink/60">
+                    Comando equivalente
+                  </p>
+                  <CopyButton
+                    value={cliCommand}
+                    label="Copiar comando"
+                    className="print:hidden"
+                  />
+                </div>
+                <pre className="mt-2 overflow-x-auto rounded-xl bg-ink p-4 font-mono text-xs leading-relaxed text-bone">
+                  <code>{cliCommand}</code>
+                </pre>
+              </div>
             </div>
           </section>
-        </div>
-      </article>
-
-      <section className="mt-8 rounded-3xl border border-tinta/10 bg-white p-6 sm:p-8 print:mt-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold text-tinta">
-            Verifícalo tú mismo
-          </h2>
-          <a
-            href={EXPLORER_CONTRACT_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sm font-semibold text-coral underline-offset-4 hover:underline"
-          >
-            Ver contrato en stellar.expert ↗
-          </a>
-        </div>
-        <p className="mt-3 text-sm leading-relaxed text-tinta/70">
-          Este pasaporte se lee directamente del contrato público de DomesticPay
-          en Stellar {NETWORK === "testnet" ? "Testnet" : NETWORK}. No necesitas
-          iniciar sesión ni conectar ninguna cuenta. El score y el nivel los
-          calcula el contrato; esta página solo los muestra.
-        </p>
-
-        <div className="mt-5 space-y-4 text-sm">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-tinta/60">
-              Contrato
-            </p>
-            <code className="mt-1 block break-all rounded-xl bg-hueso px-3 py-2 font-mono text-xs text-tinta">
-              {CONTRACT_ID}
-            </code>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-tinta/60">
-                Función llamada
-              </p>
-              <code className="mt-1 block rounded-xl bg-hueso px-3 py-2 font-mono text-xs text-tinta">
-                get_credit_profile
-              </code>
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-tinta/60">
-                Dirección de la trabajadora
-              </p>
-              <code className="mt-1 block break-all rounded-xl bg-hueso px-3 py-2 font-mono text-xs text-tinta">
-                {address}
-              </code>
-            </div>
-          </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-tinta/60">
-              Comando equivalente
-            </p>
-            <pre className="mt-1 overflow-x-auto rounded-xl bg-tinta p-4 font-mono text-xs leading-relaxed text-hueso">
-              <code>{cliCommand}</code>
-            </pre>
-          </div>
         </div>
       </section>
     </main>
