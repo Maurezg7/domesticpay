@@ -269,3 +269,46 @@
     display: none !important;
   }
 }
+
+/* Landing signature scene (docs/context/10-design.md, v2). Large screens only:
+   below lg the credential is shown inline and the scene never loads. */
+@media (min-width: 1024px) {
+  [data-scene-stage]:not([data-scene="fallback"]) .dp-stage-poster {
+    display: flex;
+    transition: opacity 0.9s ease;
+  }
+  [data-scene-stage][data-scene="on"] .dp-stage-poster {
+    opacity: 0;
+  }
+  [data-scene-stage] .dp-stage-scene {
+    display: block;
+    opacity: 0;
+    transition: opacity 0.9s ease;
+  }
+  [data-scene-stage][data-scene="on"] .dp-stage-scene {
+    opacity: calc(1 - var(--dp-handoff, 0) * 0.94);
+    transition: none;
+  }
+  [data-scene-stage] .dp-stage-credential {
+    transition:
+      opacity 0.5s ease,
+      transform 0.5s ease;
+  }
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  [data-scene-stage]:is([data-scene="off"], [data-scene="loading"]) .dp-stage-credential {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+  [data-scene-stage][data-scene="on"] .dp-stage-credential {
+    opacity: var(--dp-handoff, 0);
+    transform: translateY(calc((1 - var(--dp-handoff, 0)) * 28px))
+      scale(calc(0.94 + var(--dp-handoff, 0) * 0.06));
+    transition: none;
+    pointer-events: none;
+  }
+  [data-scene-stage][data-scene="on"][data-handoff="1"] .dp-stage-credential {
+    pointer-events: auto;
+  }
+}

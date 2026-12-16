@@ -1,8 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { PaymentSplits } from "@/components/hero-scene/scene";
 import { SplitLayers } from "@/components/split-layers";
 import { TiltCard } from "@/components/tilt-card";
 
@@ -30,20 +32,48 @@ const PROBLEM_PILLARS = [
   },
 ];
 
-const ACT_NOTES: Record<1 | 2 | 3, { badge: string; note: string }> = {
+type Act = 1 | 2 | 3 | 4;
+
+const ACT_NOTES: Record<Act, { badge: string; note: string }> = {
   1: {
     badge: "Acto 01 · Credencial viva",
     note: "Crece automáticamente desde el primer pago registrado.",
   },
   2: {
-    badge: "Acto 02 · Cada pago suma",
-    note: "Puntualidad, ahorro y repago alimentan tu score sin papeleo.",
+    badge: "Acto 02 · Un pago, tres destinos",
+    note: "Repago, ahorro y neto en la misma transacción.",
   },
   3: {
-    badge: "Acto 03 · Verificación abierta",
+    badge: "Acto 03 · Cada pago suma",
+    note: "Puntualidad, ahorro y repago alimentan tu score sin papeleo.",
+  },
+  4: {
+    badge: "Acto 04 · Verificación abierta",
     note: "Cualquier institución puede verificarlo en segundos.",
   },
 };
+
+// The WebGL scene is the only three.js on the site: it loads after first paint,
+// on large screens only, and never during server rendering.
+const HeroScene = dynamic(() => import("@/components/hero-scene/HeroScene"), { ssr: false });
+
+type SceneMode = "off" | "loading" | "on" | "fallback";
+
+/** Same content either way; the scene only runs where it stays smooth. */
+function canRunScene(): boolean {
+  if (!window.matchMedia("(min-width: 1024px)").matches) return false;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+  if (nav.connection?.saveData) return false;
+  if ((nav.hardwareConcurrency ?? 8) <= 4) return false;
+  try {
+    return Boolean(document.createElement("canvas").getContext("webgl2"));
+  } catch {
+    return false;
+  }
+}
+
+const DEFAULT_SPLITS: PaymentSplits = { repaidShare: 0.2, emergencyShare: 0.16, netShare: 0.64 };
 
 const BAR_TONES = ["bg-success", "bg-bone/75", "bg-coral", "bg-coral/70"];
 
@@ -60,22 +90,50 @@ export type LandingDemo = {
     net: string;
     onTime: boolean;
     txHash: string;
+    shares: PaymentSplits;
+  };
+  history: {
+    deposits: number;
+    onTime: number;
+    advancesRepaid: number;
+    totalIncome: string;
+    vault: string;
   };
 };
 
 const bpsToPct = (bps: number) => Math.round(Math.max(0, Math.min(10_000, bps)) / 100);
 
 export function LandingStory({ demo }: { demo: LandingDemo | null }) {
-  const [activeAct, setActiveAct] = useState<1 | 2 | 3>(1);
+  const [activeAct, setActiveAct] = useState<Act>(1);
+  const [sceneMode, setSceneMode] = useState<SceneMode>("off");
   const act1Ref = useRef<HTMLElement>(null);
   const act2Ref = useRef<HTMLElement>(null);
   const act3Ref = useRef<HTMLElement>(null);
+  const act4Ref = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const sections: Array<{ act: 1 | 2 | 3; el: HTMLElement | null }> = [
+    if (!canRunScene()) {
+      const id = requestAnimationFrame(() => setSceneMode("fallback"));
+      return () => cancelAnimationFrame(id);
+    }
+    const start = () => setSceneMode("loading");
+    if ("requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(start, { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = setTimeout(start, 300);
+    return () => clearTimeout(id);
+  }, []);
+
+  const onSceneReady = useCallback(() => setSceneMode("on"), []);
+  const onSceneFail = useCallback(() => setSceneMode("fallback"), []);
+
+  useEffect(() => {
+    const sections: Array<{ act: Act; el: HTMLElement | null }> = [
       { act: 1, el: act1Ref.current },
       { act: 2, el: act2Ref.current },
       { act: 3, el: act3Ref.current },
+      { act: 4, el: act4Ref.current },
     ];
 
     const observer = new IntersectionObserver(
@@ -83,7 +141,7 @@ export function LandingStory({ demo }: { demo: LandingDemo | null }) {
         for (const entry of entries) {
           if (!entry.isIntersecting) continue;
           const attr = Number((entry.target as HTMLElement).dataset.act);
-          if (attr === 1 || attr === 2 || attr === 3) {
+          if (attr === 1 || attr === 2 || attr === 3 || attr === 4) {
             setActiveAct(attr);
           }
         }
@@ -113,13 +171,18 @@ export function LandingStory({ demo }: { demo: LandingDemo | null }) {
       />
       <div
         aria-hidden="true"
-        className="z-0 col-span-full row-start-4 bg-ink lg:row-start-3"
+        className="z-0 col-span-full row-start-4 border-t border-mist bg-bone lg:row-start-3"
+      />
+      <div
+        aria-hidden="true"
+        className="z-0 col-span-full row-start-5 bg-ink lg:row-start-4"
       />
 
       {/* ACTO 1: El problema y la promesa */}
       <section
         ref={act1Ref}
         data-act="1"
+        data-scene-act="1"
         className="relative z-10 col-start-1 row-start-1 px-6 pb-10 pt-12 sm:pt-16 lg:col-start-2 lg:row-start-1 lg:px-0 lg:pb-24 lg:pr-10 lg:pt-20"
       >
         <div className="flex flex-wrap items-center gap-4">
@@ -195,11 +258,34 @@ export function LandingStory({ demo }: { demo: LandingDemo | null }) {
       {/* CREDENCIAL QUE ACOMPAÑA EL SCROLL */}
       <aside
         aria-label="Vista previa del pasaporte crediticio"
-        className="relative z-20 col-start-1 row-start-2 px-6 pb-16 pt-2 lg:col-start-3 lg:row-start-1 lg:row-span-3 lg:px-0 lg:py-20 lg:pl-10"
+        data-scene-stage=""
+        data-scene={sceneMode}
+        className="relative z-20 col-start-1 row-start-2 px-6 pb-16 pt-2 lg:col-span-2 lg:col-start-3 lg:row-span-4 lg:row-start-1 lg:p-0"
       >
-        <div className="mx-auto max-w-md lg:sticky lg:top-24 lg:max-w-none">
-          <div className="relative">
-            {activeAct === 3 && (
+        <div className="relative mx-auto max-w-md lg:sticky lg:top-16 lg:flex lg:h-[calc(100svh-4rem)] lg:max-w-none lg:items-center">
+          {/* Poster while the scene loads (Blender render of the same mark). */}
+          <div aria-hidden="true" className="dp-stage-poster pointer-events-none absolute inset-0 hidden items-center justify-center">
+            <Image
+              src="/brand/mark-3d-960.webp"
+              alt=""
+              width={960}
+              height={960}
+              className="w-[62%] max-w-[30rem] mix-blend-multiply"
+            />
+          </div>
+          {(sceneMode === "loading" || sceneMode === "on") && (
+            <div className="dp-stage-scene absolute inset-0 hidden">
+              <HeroScene
+                splits={demo?.payment.shares ?? DEFAULT_SPLITS}
+                labels={demo ? { repaid: demo.payment.repaid, emergency: demo.payment.emergency, net: demo.payment.net } : null}
+                onReady={onSceneReady}
+                onFail={onSceneFail}
+              />
+            </div>
+          )}
+
+          <div className="dp-stage-credential relative w-full lg:mx-auto lg:max-w-[35rem] lg:px-4">
+            {activeAct === 4 && (
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -inset-6 rounded-[2.5rem] bg-[radial-gradient(circle_at_50%_45%,rgba(232,113,90,0.24),rgba(250,247,242,0.06)_50%,transparent_75%)] transition-opacity duration-500"
@@ -325,6 +411,7 @@ export function LandingStory({ demo }: { demo: LandingDemo | null }) {
         ref={act2Ref}
         id="como-funciona"
         data-act="2"
+        data-scene-act="2"
         className="relative z-10 col-start-1 row-start-3 px-6 py-16 lg:col-start-2 lg:row-start-2 lg:px-0 lg:py-24 lg:pr-10"
       >
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-coral">
@@ -382,15 +469,60 @@ export function LandingStory({ demo }: { demo: LandingDemo | null }) {
         </div>
       </section>
 
-      {/* ACTO 3: El pasaporte en modo tinta oscuro */}
+      {/* ACTO 3: Cada pago es un ladrillo */}
       <section
         ref={act3Ref}
-        id="pasaporte"
+        id="historial"
         data-act="3"
-        className="relative z-10 col-start-1 row-start-4 px-6 py-16 text-bone lg:col-start-2 lg:row-start-3 lg:px-0 lg:py-24 lg:pr-10"
+        data-scene-act="3"
+        className="relative z-10 col-start-1 row-start-4 px-6 py-16 lg:col-start-2 lg:row-start-3 lg:flex lg:min-h-[100svh] lg:flex-col lg:justify-center lg:px-0 lg:py-28 lg:pr-10"
       >
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-coral">
-          Acto 03 · El pasaporte
+          Acto 03 · El historial
+        </p>
+        <h2 className="mt-3 text-[clamp(2.1rem,4vw,3.35rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-ink">
+          Cada pago es un ladrillo.
+        </h2>
+        <p className="mt-5 max-w-xl text-base leading-relaxed text-ink/70">
+          Cada sueldo queda registrado en el contrato con su fecha y su
+          desglose. Nadie lo puede borrar ni inventar: pago a pago, se construye
+          una casa que antes no existía en ningún banco.
+        </p>
+
+        {demo && (
+          <>
+            <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-mist bg-mist sm:grid-cols-4">
+              {[
+                { label: "Pagos registrados", value: String(demo.history.deposits) },
+                { label: "A tiempo", value: `${demo.history.onTime} de ${demo.history.deposits}` },
+                { label: "Adelantos devueltos", value: String(demo.history.advancesRepaid) },
+                { label: "Fondo de emergencia", value: `${demo.history.vault} USDC` },
+              ].map((item) => (
+                <div key={item.label} className="bg-white p-4">
+                  <dt className="text-[11px] font-semibold uppercase tracking-wider text-ink/55">
+                    {item.label}
+                  </dt>
+                  <dd className="dp-tnum mt-1.5 text-lg font-bold text-ink">{item.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-3 text-xs text-ink/55">
+              Trabajadora de demostración en Stellar Testnet · {demo.history.totalIncome} USDC cobrados en total.
+            </p>
+          </>
+        )}
+      </section>
+
+      {/* ACTO 4: El pasaporte en modo tinta oscuro */}
+      <section
+        ref={act4Ref}
+        id="pasaporte"
+        data-act="4"
+        data-scene-act="4"
+        className="relative z-10 col-start-1 row-start-5 px-6 py-16 text-bone lg:col-start-2 lg:row-start-4 lg:flex lg:min-h-[120svh] lg:flex-col lg:justify-center lg:px-0 lg:py-28 lg:pr-10"
+      >
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-coral">
+          Acto 04 · El pasaporte
         </p>
         <h2 className="mt-3 text-[clamp(2.1rem,4vw,3.35rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-bone">
           Tu historial te pertenece. Verificable por cualquiera.

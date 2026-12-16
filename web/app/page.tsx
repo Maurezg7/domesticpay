@@ -20,6 +20,10 @@ async function loadDemo(): Promise<LandingDemo | null> {
     ]);
     const payment = history[0];
     if (!payment) return null;
+    // Visual weight of each stream in the 3D scene (display only: the amounts
+    // themselves come from the contract and are shown as-is).
+    const gross = Number(payment.gross) || 1;
+    const share = (part: bigint | number) => Number(part) / gross;
     return {
       worker: DEMO_WORKER,
       score: profile.score,
@@ -37,6 +41,18 @@ async function loadDemo(): Promise<LandingDemo | null> {
         net: stroopsToUsdc(payment.net),
         onTime: payment.on_time,
         txHash: DEMO_PAYMENT_TX,
+        shares: {
+          repaidShare: share(payment.repaid),
+          emergencyShare: share(payment.emergency),
+          netShare: share(payment.net),
+        },
+      },
+      history: {
+        deposits: profile.total_deposits,
+        onTime: profile.on_time_deposits,
+        advancesRepaid: profile.advances_repaid,
+        totalIncome: stroopsToUsdc(profile.total_income),
+        vault: stroopsToUsdc(profile.vault_balance),
       },
     };
   } catch {

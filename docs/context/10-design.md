@@ -26,6 +26,12 @@ Las cards CSS se quedan para el resto de la web; la landing tiene una escena ins
 - La escena pausa cuando sale del viewport o la pestaña está oculta.
 - Texto siempre en HTML (accesible y traducible) por encima del canvas; nada de texto importante dentro de WebGL.
 
+**Implementado (16/12/2026)** en `web/components/hero-scene/` (`scene.ts` geometría y materiales, `timeline.ts` línea de tiempo pura, `HeroScene.tsx` bucle y scroll):
+- Cada sección de la landing lleva `data-scene-act="1..4"` y mueve su propio tramo de la línea de tiempo, así el 3D queda sincronizado con el texto sea cual sea el alto de las secciones.
+- Escenario fijo en la columna derecha (`[data-scene-stage]`, solo `lg`). Estados `off → loading → on` o `fallback`, controlados por CSS. En el acto 4 la variable `--dp-handoff` desvanece el canvas y muestra la credencial HTML con el score real.
+- Los montos del pago real se anclan a cada corriente proyectando puntos 3D a la pantalla (HTML, no texto en WebGL). El puntero orbita la cámara apenas (parallax).
+- Medido: chunk de la escena 146.5 KB gzip, no se precarga en el HTML inicial; debajo de `lg` no se descarga.
+
 **Blender** (`~/.local/opt/blender-4.5.17-linux-x64/blender`, script de referencia `brand/render_mark.py`): para el póster de fallback, la imagen OG y los estados vacíos, renderizados con la misma luz y paleta que la escena.
 
 ## Principios
