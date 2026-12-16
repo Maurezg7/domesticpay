@@ -10,7 +10,8 @@ pub use errors::Error;
 pub use types::*;
 
 use crate::events::{
-    AdvanceRepaid, EmergencyWithdrawn, EmploymentRegistered, RatioUpdated, SalaryDeposited,
+    AdvanceApproved, AdvanceRepaid, AdvanceRequested, EmergencyWithdrawn, EmploymentRegistered,
+    RatioUpdated, SalaryDeposited,
 };
 use soroban_sdk::{
     contract, contractimpl, token, Address, BytesN, ContractExecutable, Env, Symbol, Vec,
@@ -199,15 +200,7 @@ impl DomesticPay {
             || (now as u64)
                 <= (emp.last_deposit_ledger as u64) + (emp.period_ledgers as u64) + grace;
 
-        let mut stats = storage::get_stats(&env, &worker).unwrap_or(WorkerStats {
-            first_ledger: 0,
-            total_deposits: 0,
-            on_time_deposits: 0,
-            total_gross: 0,
-            advances_taken: 0,
-            advances_repaid: 0,
-            total_advanced: 0,
-        });
+        let mut stats = storage::get_stats(&env, &worker).unwrap_or_else(empty_stats);
 
         let repaid = if let Some(mut adv) = storage::get_advance(&env, &employer, &worker) {
             if adv.status == AdvanceStatus::Active {
@@ -300,6 +293,116 @@ impl DomesticPay {
         .publish(&env);
 
         Ok(record)
+    }
+
+    /// Requests a salary advance up to the worker's credit limit with this employer.
+    pub fn request_advance(
+        env: Env,
+        worker: Address,
+        employer: Address,
+        amount: i128,
+    ) -> Result<Advance, Error> {
+        storage::extend_instance(&env);
+        worker.require_auth();
+
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+
+        let emp =
+            storage::get_employment(&env, &employer, &worker).ok_or(Error::EmploymentNotFound)?;
+        if !emp.active {
+            return Err(Error::EmploymentInactive);
+        }
+
+        let existing = storage::get_advance(&env, &employer, &worker);
+        if let Some(ref adv) = existing {
+            if matches!(adv.status, AdvanceStatus::Requested | AdvanceStatus::Active) {
+                return Err(Error::AdvanceAlreadyOpen);
+            }
+        }
+
+        ensure_limit_for(&emp, existing.as_ref(), amount)?;
+
+        let advance = Advance {
+            employer: employer.clone(),
+            worker: worker.clone(),
+            amount,
+            outstanding: 0,
+            status: AdvanceStatus::Requested,
+            requested_ledger: env.ledger().sequence(),
+            approved_ledger: 0,
+        };
+        storage::set_advance(&env, &employer, &worker, &advance);
+
+        AdvanceRequested {
+            worker,
+            employer,
+            amount,
+        }
+        .publish(&env);
+
+        Ok(advance)
+    }
+
+    /// Cancels a pending (`Requested`) advance request by the worker.
+    pub fn cancel_advance(env: Env, worker: Address, employer: Address) -> Result<(), Error> {
+        storage::extend_instance(&env);
+        worker.require_auth();
+        resolve_pending_advance(&env, &employer, &worker, AdvanceStatus::Cancelled)
+    }
+
+    /// Rejects a pending (`Requested`) advance request by the employer.
+    pub fn reject_advance(env: Env, employer: Address, worker: Address) -> Result<(), Error> {
+        storage::extend_instance(&env);
+        employer.require_auth();
+        resolve_pending_advance(&env, &employer, &worker, AdvanceStatus::Rejected)
+    }
+
+    /// Approves a pending advance, revalidating the limit and transferring employer -> worker.
+    pub fn approve_advance(env: Env, employer: Address, worker: Address) -> Result<Advance, Error> {
+        storage::extend_instance(&env);
+        employer.require_auth();
+
+        let mut adv =
+            storage::get_advance(&env, &employer, &worker).ok_or(Error::NoPendingAdvance)?;
+        if adv.status != AdvanceStatus::Requested {
+            return Err(Error::NoPendingAdvance);
+        }
+
+        let emp =
+            storage::get_employment(&env, &employer, &worker).ok_or(Error::EmploymentNotFound)?;
+        if !emp.active {
+            return Err(Error::EmploymentInactive);
+        }
+        ensure_limit_for(&emp, Some(&adv), adv.amount)?;
+
+        let token_addr = storage::get_token(&env).ok_or(Error::InvalidConfig)?;
+        token::TokenClient::new(&env, &token_addr).transfer(&employer, &worker, &adv.amount);
+
+        adv.outstanding = adv.amount;
+        adv.status = AdvanceStatus::Active;
+        adv.approved_ledger = env.ledger().sequence();
+        storage::set_advance(&env, &employer, &worker, &adv);
+
+        let mut stats = storage::get_stats(&env, &worker).unwrap_or_else(empty_stats);
+        stats.advances_taken += 1;
+        stats.total_advanced += adv.amount;
+        storage::set_stats(&env, &worker, &stats);
+
+        AdvanceApproved {
+            worker,
+            employer,
+            amount: adv.amount,
+        }
+        .publish(&env);
+
+        Ok(adv)
+    }
+
+    pub fn get_advance(env: Env, employer: Address, worker: Address) -> Option<Advance> {
+        storage::extend_instance(&env);
+        storage::get_advance(&env, &employer, &worker)
     }
 
     pub fn get_history(env: Env, worker: Address, start: u32, limit: u32) -> Vec<PaymentRecord> {
@@ -396,15 +499,7 @@ impl DomesticPay {
     /// Portable credit passport aggregating every employment relationship of the worker.
     pub fn get_credit_profile(env: Env, worker: Address) -> CreditProfile {
         storage::extend_instance(&env);
-        let stats = storage::get_stats(&env, &worker).unwrap_or(WorkerStats {
-            first_ledger: 0,
-            total_deposits: 0,
-            on_time_deposits: 0,
-            total_gross: 0,
-            advances_taken: 0,
-            advances_repaid: 0,
-            total_advanced: 0,
-        });
+        let stats = storage::get_stats(&env, &worker).unwrap_or_else(empty_stats);
         let vault_balance = storage::get_vault(&env, &worker);
         let result = credit::evaluate(&credit::ScoreInput {
             total_deposits: stats.total_deposits,
@@ -450,6 +545,48 @@ impl DomesticPay {
             version: credit::MODEL_VERSION,
         }
     }
+}
+
+fn empty_stats() -> WorkerStats {
+    WorkerStats {
+        first_ledger: 0,
+        total_deposits: 0,
+        on_time_deposits: 0,
+        total_gross: 0,
+        advances_taken: 0,
+        advances_repaid: 0,
+        total_advanced: 0,
+    }
+}
+
+fn resolve_pending_advance(
+    env: &Env,
+    employer: &Address,
+    worker: &Address,
+    new_status: AdvanceStatus,
+) -> Result<(), Error> {
+    let mut adv = storage::get_advance(env, employer, worker).ok_or(Error::NoPendingAdvance)?;
+    if adv.status != AdvanceStatus::Requested {
+        return Err(Error::NoPendingAdvance);
+    }
+    adv.status = new_status;
+    storage::set_advance(env, employer, worker, &adv);
+    Ok(())
+}
+
+fn ensure_limit_for(
+    emp: &Employment,
+    advance: Option<&Advance>,
+    amount: i128,
+) -> Result<(), Error> {
+    let limit = credit::advance_limit(Some(emp), advance);
+    if limit == 0 {
+        return Err(Error::InsufficientHistory);
+    }
+    if amount > limit {
+        return Err(Error::ExceedsCreditLimit);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
