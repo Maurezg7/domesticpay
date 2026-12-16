@@ -1,6 +1,8 @@
+mod admin;
 mod constructor;
 mod credit;
 mod deposit;
+mod emergency;
 mod employment;
 
 use crate::{DomesticPay, DomesticPayClient};

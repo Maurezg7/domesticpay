@@ -9,8 +9,12 @@ mod types;
 pub use errors::Error;
 pub use types::*;
 
-use crate::events::{AdvanceRepaid, EmploymentRegistered, RatioUpdated, SalaryDeposited};
-use soroban_sdk::{contract, contractimpl, token, Address, Env, Symbol, Vec};
+use crate::events::{
+    AdvanceRepaid, EmergencyWithdrawn, EmploymentRegistered, RatioUpdated, SalaryDeposited,
+};
+use soroban_sdk::{
+    contract, contractimpl, token, Address, BytesN, ContractExecutable, Env, Symbol, Vec,
+};
 
 #[contract]
 pub struct DomesticPay;
@@ -313,6 +317,62 @@ impl DomesticPay {
             }
         }
         result
+    }
+
+    /// Withdraws part or all of the worker's emergency fund and returns the remaining balance.
+    pub fn withdraw_emergency(env: Env, worker: Address, amount: i128) -> Result<i128, Error> {
+        storage::extend_instance(&env);
+        worker.require_auth();
+
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        let vault = storage::get_vault(&env, &worker);
+        if amount > vault {
+            return Err(Error::InsufficientVault);
+        }
+
+        let token_addr = storage::get_token(&env).ok_or(Error::InvalidConfig)?;
+        let token_client = token::TokenClient::new(&env, &token_addr);
+        token_client.transfer(&env.current_contract_address(), &worker, &amount);
+
+        let remaining = vault - amount;
+        storage::set_vault(&env, &worker, remaining);
+        EmergencyWithdrawn {
+            worker,
+            amount,
+            remaining,
+        }
+        .publish(&env);
+
+        Ok(remaining)
+    }
+
+    /// Updates the global config (admin only) after validating ratio and grace bounds.
+    pub fn set_config(env: Env, config: Config) -> Result<(), Error> {
+        storage::extend_instance(&env);
+        let admin = storage::get_admin(&env).ok_or(Error::InvalidConfig)?;
+        admin.require_auth();
+
+        if config.min_ratio_bps > config.default_ratio_bps
+            || config.default_ratio_bps > config.max_ratio_bps
+            || config.max_ratio_bps > BPS_DENOM as u32
+            || config.grace_bps > BPS_DENOM as u32
+        {
+            return Err(Error::InvalidConfig);
+        }
+
+        storage::set_config(&env, &config);
+        Ok(())
+    }
+
+    /// Upgrades the contract wasm executable (admin only).
+    pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) {
+        storage::extend_instance(&env);
+        let admin = storage::get_admin(&env).unwrap();
+        admin.require_auth();
+        env.deployer()
+            .update_current_contract(ContractExecutable::Wasm(new_wasm_hash));
     }
 
     pub fn get_vault_balance(env: Env, worker: Address) -> i128 {
