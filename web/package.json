@@ -10,6 +10,7 @@
     "postinstall": "bun run --cwd packages/domesticpay build"
   },
   "dependencies": {
+    "@creit-tech/stellar-wallets-kit": "npm:@jsr/creit-tech__stellar-wallets-kit@^2.8.0",
     "domesticpay": "workspace:*",
     "next": "16.5.2",
     "react": "19.3.1",
