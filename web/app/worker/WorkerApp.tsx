@@ -14,6 +14,7 @@ import {
   type TxStep,
 } from "@/lib/tx";
 import { formatBps, stroopsToUsdc, usdcToStroops } from "@/lib/format";
+import { isValidStellarAddress } from "@/lib/contract";
 import { connectWallet, disconnectWallet, restoreWallet } from "@/lib/wallet";
 import {
   cancelAdvance,
@@ -457,6 +458,8 @@ function PayCode({ address }: { address: string }) {
 
   const toggleQr = async () => {
     if (!qr) {
+      // The SVG is injected as HTML: only encode a well-formed Stellar address.
+      if (!isValidStellarAddress(address)) return;
       const { default: qrcode } = await import("qrcode-generator");
       const code = qrcode(0, "M");
       code.addData(address);
