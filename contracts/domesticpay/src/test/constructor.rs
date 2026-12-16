@@ -1,5 +1,6 @@
 use super::setup;
-use crate::Config;
+use crate::{storage::TTL_THRESHOLD, Config};
+use soroban_sdk::testutils::storage::Instance as _;
 
 #[test]
 fn constructor_stores_token() {
@@ -19,4 +20,13 @@ fn constructor_stores_default_config() {
             grace_bps: 2_000,
         }
     );
+}
+
+#[test]
+fn constructor_extends_instance_ttl() {
+    let s = setup();
+    let ttl = s
+        .env
+        .as_contract(&s.contract.address, || s.env.storage().instance().get_ttl());
+    assert!(ttl >= TTL_THRESHOLD);
 }

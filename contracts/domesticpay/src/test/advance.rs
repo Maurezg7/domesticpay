@@ -186,6 +186,41 @@ fn advance_full_lifecycle_partial_then_full_repayment() {
 }
 
 #[test]
+fn deposit_equal_to_active_advance_fully_repays_without_transfers() {
+    let s = setup();
+    let employer = Address::generate(&s.env);
+    let worker = Address::generate(&s.env);
+    s.token_admin.mint(&employer, &(3_000 * USDC));
+    s.contract
+        .register_employment(&employer, &worker, &SALARY, &PERIOD);
+    // 6 on-time deposits -> 50% limit = 150 USDC.
+    seed_deposits(&s, &employer, &worker, 6, 100);
+    assert_eq!(s.contract.get_credit_limit(&worker, &employer), 150 * USDC);
+
+    s.env.ledger().set_sequence_number(700);
+    s.contract
+        .request_advance(&worker, &employer, &(150 * USDC));
+    s.contract.approve_advance(&employer, &worker);
+
+    let employer_before = s.token.balance(&employer);
+    let worker_before = s.token.balance(&worker);
+    // Deposit exactly equal to the advance outstanding.
+    s.env.ledger().set_sequence_number(800);
+    let rec = s.contract.deposit_salary(&employer, &worker, &(150 * USDC));
+    assert_eq!(rec.repaid, 150 * USDC);
+    assert_eq!(rec.emergency, 0);
+    assert_eq!(rec.net, 0);
+    assert_eq!(rec.gross, rec.repaid + rec.emergency + rec.net);
+    assert_eq!(s.token.balance(&employer), employer_before);
+    assert_eq!(s.token.balance(&worker), worker_before);
+
+    let adv = s.contract.get_advance(&employer, &worker).unwrap();
+    assert_eq!(adv.status, AdvanceStatus::Repaid);
+    assert_eq!(adv.outstanding, 0);
+    assert_eq!(s.contract.get_credit_profile(&worker).advances_repaid, 1);
+}
+
+#[test]
 fn cancel_advance_transitions_and_allows_new_request() {
     let s = setup();
     let employer = Address::generate(&s.env);

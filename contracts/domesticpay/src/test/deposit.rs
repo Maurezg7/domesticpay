@@ -1,10 +1,11 @@
 use super::setup;
 use crate::{
     events::{AdvanceRepaid, SalaryDeposited},
-    storage, Advance, AdvanceStatus, Error, PaymentRecord, MAX_HISTORY_PAGE,
+    storage, Advance, AdvanceStatus, DataKey, Error, PaymentRecord, MAX_HISTORY_PAGE,
+    MAX_RATIO_BPS, MIN_RATIO_BPS,
 };
 use soroban_sdk::{
-    testutils::{Address as _, Events as _, Ledger as _},
+    testutils::{storage::Persistent as _, Address as _, Events as _, Ledger as _},
     vec, Address, Event as _,
 };
 
@@ -69,6 +70,49 @@ fn deposit_default_and_custom_ratio_splits_balances_stats_and_event() {
     assert_eq!(s.token.balance(&worker), 165_000_000);
     assert_eq!(s.token.balance(&s.contract.address), 35_000_000);
     assert_eq!(s.contract.get_payment_count(&worker), 2);
+}
+
+#[test]
+fn deposit_ratio_at_min_and_max_bounds_keeps_invariant() {
+    let s = setup();
+    let employer = Address::generate(&s.env);
+    let worker = Address::generate(&s.env);
+    s.token_admin.mint(&employer, &10_000_000);
+    s.contract
+        .register_employment(&employer, &worker, &1_000, &100);
+
+    s.contract.set_emergency_fund_ratio(&worker, &MIN_RATIO_BPS);
+    let r_min = s.contract.deposit_salary(&employer, &worker, &10_000);
+    assert_eq!(r_min.emergency, 500);
+    assert_eq!(r_min.net, 9_500);
+    assert_eq!(r_min.gross, r_min.repaid + r_min.emergency + r_min.net);
+
+    s.contract.set_emergency_fund_ratio(&worker, &MAX_RATIO_BPS);
+    let r_max = s.contract.deposit_salary(&employer, &worker, &10_000);
+    assert_eq!(r_max.emergency, 3_000);
+    assert_eq!(r_max.net, 7_000);
+    assert_eq!(r_max.gross, r_max.repaid + r_max.emergency + r_max.net);
+    assert_eq!(s.contract.get_vault_balance(&worker), 3_500);
+    assert_eq!(s.token.balance(&s.contract.address), 3_500);
+}
+
+#[test]
+fn deposit_extends_persistent_ttl() {
+    let s = setup();
+    let employer = Address::generate(&s.env);
+    let worker = Address::generate(&s.env);
+    s.token_admin.mint(&employer, &1_000);
+    s.contract
+        .register_employment(&employer, &worker, &1_000, &100);
+    s.contract.deposit_salary(&employer, &worker, &1_000);
+
+    let ttl = s.env.as_contract(&s.contract.address, || {
+        s.env
+            .storage()
+            .persistent()
+            .get_ttl(&DataKey::Vault(worker.clone()))
+    });
+    assert!(ttl >= storage::TTL_THRESHOLD);
 }
 
 #[test]

@@ -35,6 +35,7 @@ impl DomesticPay {
                 grace_bps: DEFAULT_GRACE_BPS,
             },
         );
+        storage::extend_instance(&env);
     }
 
     pub fn token(env: Env) -> Address {

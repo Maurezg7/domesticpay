@@ -86,7 +86,7 @@ fn avg_recent(recent: &Vec<i128>) -> i128 {
     let mut sum: i128 = 0;
     let mut count: u32 = 0;
     for amount in recent.iter().skip(start as usize) {
-        sum += amount;
+        sum = sum.saturating_add(amount);
         count += 1;
     }
     sum / count as i128
@@ -129,7 +129,7 @@ pub fn savings_bps(vault_balance: i128, avg_income: i128) -> u32 {
     if avg_income <= 0 {
         return 0;
     }
-    let raw = vault_balance * BPS_DENOM / avg_income;
+    let raw = vault_balance.saturating_mul(BPS_DENOM) / avg_income;
     raw.clamp(0, BPS_DENOM) as u32
 }
 
@@ -178,7 +178,7 @@ pub fn advance_limit(employment: Option<&Employment>, advance: Option<&Advance>)
         _ => 0,
     };
 
-    let limit = avg * factor as i128 / BPS_DENOM - outstanding;
+    let limit = (avg.saturating_mul(factor as i128) / BPS_DENOM).saturating_sub(outstanding);
     limit.max(0)
 }
 
@@ -485,5 +485,23 @@ mod tests {
         assert_eq!(Tier::B.as_str(), "B");
         assert_eq!(Tier::C.as_str(), "C");
         assert_eq!(Tier::D.as_str(), "D");
+    }
+
+    #[test]
+    fn extreme_amounts_saturate_instead_of_overflowing() {
+        let env = Env::default();
+        assert_eq!(savings_bps(i128::MAX, 1), 10_000);
+        assert_eq!(savings_bps(i128::MIN, 1), 0);
+
+        let mut recent = Vec::new(&env);
+        for _ in 0..3 {
+            recent.push_back(i128::MAX);
+        }
+        let mut emp = employment(&env, 6, 6, &[], true);
+        emp.recent = recent;
+        assert!(advance_limit(Some(&emp), None) > 0);
+
+        let huge_outstanding = active_advance(&env, i128::MAX, AdvanceStatus::Active);
+        assert_eq!(advance_limit(Some(&emp), Some(&huge_outstanding)), 0);
     }
 }
