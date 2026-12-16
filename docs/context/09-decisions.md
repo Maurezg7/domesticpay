@@ -94,3 +94,20 @@ Formato: cada decisión tiene contexto, decisión y consecuencia. Agregar nuevas
 4. **Dominio / nombre en Vercel.**
 5. ¿El video se graba con locución en español con subtítulos en inglés, o directamente en inglés?
 6. ¿Querés que el pasaporte incluya un campo `attestation_hash` (hash del perfil) para que terceros lo citen? (P2)
+
+### Revisión de seguridad del contrato (16 dic 2026) — pendiente de decisión
+
+- **Daño al puntaje sin consentimiento.** `register_employment` y `deposit_salary` solo piden la firma
+  del empleador. Cualquier cuenta puede registrarse como "empleador" de una trabajadora con un período
+  de 1 ledger y pagarle montos mínimos tarde: sus `on_time_deposits / total_deposits` bajan y también
+  su ingreso promedio. Además cada relación crece `get_employers`, que `get_credit_profile` recorre
+  entero (riesgo de agotar el presupuesto de la lectura). Opción recomendada: la trabajadora acepta la
+  relación (`accept_employment` con `worker.require_auth()`) y solo las relaciones aceptadas suman al
+  puntaje y a la lista. Cambia la interfaz y la tabla de auth de `03-contract-spec.md`.
+- **Puntaje inflable con autopagos.** La antigüedad se mide en cantidad de pagos, no en tiempo, y no
+  hay límite de pagos por período. Una persona con dos cuentas puede pagarse a sí misma N veces seguidas
+  (el dinero vuelve) y llegar a nivel A en minutos. Opciones: contar a lo sumo un pago por período,
+  medir la antigüedad en ledgers desde `first_ledger` y mostrar en el pasaporte cuántos empleadores
+  distintos y verificados hay. Toca la fórmula de `04-credit-model.md`: decide el humano.
+- **Confianza en el admin.** `upgrade` permite reemplazar el código y por lo tanto mover el fondo de
+  emergencia custodiado. Aceptable en testnet; antes de mainnet, admin multisig o quitar `upgrade`.
