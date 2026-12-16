@@ -30,11 +30,12 @@ export {
   txExplorerUrl,
   type TxStep,
 } from "./tx";
+import { LEDGERS_PER_DAY } from "./format";
 
 /** Builds a signing client for the connected employer wallet. */
 export const createEmployerClient = createSigningClient;
 
-export const LEDGERS_PER_DAY = 17_280;
+export { LEDGERS_PER_DAY };
 export const HISTORY_PAGE_SIZE = 50;
 
 export async function registerEmployment(
@@ -66,7 +67,11 @@ export async function paySalary(
 ): Promise<{ record: PaymentRecord; hash: string }> {
   const client = createEmployerClient(employer);
   const { value, hash } = await submitTx<PaymentRecord>(
-    client.deposit_salary({ employer, worker, amount }) as unknown as Promise<AssembledTxLike>,
+    client.deposit_salary({
+      employer,
+      worker,
+      amount,
+    }) as unknown as Promise<AssembledTxLike>,
     employer,
     onStep,
   );
@@ -80,7 +85,10 @@ export async function approveAdvance(
 ): Promise<{ advance: Advance; hash: string }> {
   const client = createEmployerClient(employer);
   const { value, hash } = await submitTx<Advance>(
-    client.approve_advance({ employer, worker }) as unknown as Promise<AssembledTxLike>,
+    client.approve_advance({
+      employer,
+      worker,
+    }) as unknown as Promise<AssembledTxLike>,
     employer,
     onStep,
   );
@@ -94,7 +102,10 @@ export async function rejectAdvance(
 ): Promise<{ hash: string }> {
   const client = createEmployerClient(employer);
   const { hash } = await submitTx<void>(
-    client.reject_advance({ employer, worker }) as unknown as Promise<AssembledTxLike>,
+    client.reject_advance({
+      employer,
+      worker,
+    }) as unknown as Promise<AssembledTxLike>,
     employer,
     onStep,
   );
@@ -169,12 +180,7 @@ export async function getUsdcBalance(address: string): Promise<bigint> {
     fee: BASE_FEE,
     networkPassphrase: NETWORK_PASSPHRASE,
   })
-    .addOperation(
-      token.call(
-        "balance",
-        new Address(address).toScVal(),
-      ),
-    )
+    .addOperation(token.call("balance", new Address(address).toScVal()))
     .setTimeout(30)
     .build();
   const simulation = await server.simulateTransaction(tx);
@@ -184,4 +190,3 @@ export async function getUsdcBalance(address: string): Promise<bigint> {
   const native = scValToNative(retval);
   return typeof native === "bigint" ? native : BigInt(native);
 }
-

@@ -15,6 +15,7 @@ import {
 } from "@/lib/contract";
 import { contractErrorMessage } from "@/lib/errors";
 import { bpsToPercent, formatBps, stroopsToUsdc } from "@/lib/format";
+import { LEDGERS_PER_DAY } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +93,13 @@ function formatIssuedAt(timestamp: number | bigint): string {
   return `${formatted} UTC`;
 }
 
+/** Ledgers to whole days: a unit change for display, not a score input. */
+function tenureDetail(tenureLedgers: number): string {
+  const days = Math.floor(tenureLedgers / LEDGERS_PER_DAY);
+  if (days < 1) return "Menos de un día desde el primer pago";
+  return `${days} ${days === 1 ? "día" : "días"} desde el primer pago (máximo a los 180)`;
+}
+
 function buildBars(profile: CreditProfile) {
   const clampBps = (bps: number) =>
     Math.max(0, Math.min(10_000, Number.isFinite(bps) ? Math.round(bps) : 0));
@@ -109,7 +117,7 @@ function buildBars(profile: CreditProfile) {
     },
     {
       label: "Antigüedad",
-      detail: `${profile.total_deposits} ${profile.total_deposits === 1 ? "pago registrado" : "pagos registrados"}`,
+      detail: tenureDetail(profile.tenure_ledgers),
       bps: clampBps(profile.tenure_bps),
       color: "bg-ink",
     },

@@ -33,7 +33,9 @@ export function stroopsToUsdc(stroops: StroopAmount): string {
   }
 
   const formatted = `${whole.toString()}.${cents.toString().padStart(2, "0")}`;
-  return negative && (whole !== 0n || cents !== 0n) ? `-${formatted}` : formatted;
+  return negative && (whole !== 0n || cents !== 0n)
+    ? `-${formatted}`
+    : formatted;
 }
 
 /** Converts stroops to a display string such as "300.00 USDC". */
@@ -57,7 +59,9 @@ export function usdcToStroops(usdc: string | number): bigint {
   }
 
   const whole = BigInt(wholePart);
-  const frac = BigInt((fracPart + "0".repeat(USDC_DECIMALS)).slice(0, USDC_DECIMALS));
+  const frac = BigInt(
+    (fracPart + "0".repeat(USDC_DECIMALS)).slice(0, USDC_DECIMALS),
+  );
   const result = whole * STROOPS_PER_USDC + frac;
   return negative ? -result : result;
 }
@@ -72,4 +76,20 @@ export function bpsToPercent(bps: number): number {
 export function formatBps(bps: number): string {
   const percent = bpsToPercent(bps);
   return `${percent.toFixed(1).replace(/\.0$/, "")}%`;
+}
+
+/** Ledgers per day at ~5 s per ledger. */
+export const LEDGERS_PER_DAY = 17_280;
+
+/** Pay period in words, from its length in ledgers (~5 s each). */
+export function formatPeriod(periodLedgers: number): string {
+  const days = periodLedgers / LEDGERS_PER_DAY;
+  if (days >= 1) {
+    if (Number.isInteger(days))
+      return days === 1 ? "Cada día" : `Cada ${days} días`;
+    return `Aprox. cada ${Math.round(days)} días`;
+  }
+  const minutes = Math.max(1, Math.round((periodLedgers * 5) / 60));
+  if (minutes < 60) return `Cada ${minutes} min (período de prueba)`;
+  return `Cada ${Math.round(minutes / 60)} h (período de prueba)`;
 }

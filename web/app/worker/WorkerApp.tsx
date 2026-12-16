@@ -13,20 +13,29 @@ import {
   txExplorerUrl,
   type TxStep,
 } from "@/lib/tx";
-import { formatBps, stroopsToUsdc, usdcToStroops } from "@/lib/format";
+import {
+  formatBps,
+  formatPeriod,
+  stroopsToUsdc,
+  usdcToStroops,
+} from "@/lib/format";
 import { isValidStellarAddress } from "@/lib/contract";
 import { connectWallet, disconnectWallet, restoreWallet } from "@/lib/wallet";
 import {
+  acceptEmployment,
   cancelAdvance,
+  declineEmployment,
   fetchWorkerOverview,
   requestAdvance,
   setEmergencyRatio,
   withdrawEmergency,
   type EmployerLink,
+  type EmploymentOffer,
   type WorkerOverview,
 } from "@/lib/worker";
 
-type ActionKind = "advance" | "cancel" | "ratio" | "withdraw";
+type ActionKind =
+  "accept" | "decline" | "advance" | "cancel" | "ratio" | "withdraw";
 type ActionState =
   | { kind: ActionKind; phase: "busy"; step: TxStep }
   | { kind: ActionKind; phase: "done"; title: string; hash: string }
@@ -316,10 +325,29 @@ export function WorkerApp() {
 
       {overview && (
         <div className="mt-4 space-y-5">
+          {overview.offers.length > 0 && (
+            <OffersSection
+              offers={overview.offers}
+              busy={busy}
+              action={action}
+              onAccept={(employer) =>
+                run(
+                  "accept",
+                  "Aceptaste la relación laboral. Desde su próximo pago, suma a tu historial.",
+                  (s) => acceptEmployment(address, employer, s),
+                )
+              }
+              onDecline={(employer) =>
+                run("decline", "Rechazaste la oferta.", (s) =>
+                  declineEmployment(address, employer, s),
+                )
+              }
+            />
+          )}
           <ScoreCard overview={overview} address={address} />
           <Balances overview={overview} />
           <PayCode address={address} />
-          {overview.employers.length === 0 ? (
+          {overview.employers.length === 0 && overview.offers.length === 0 ? (
             <EmptyState />
           ) : (
             <AdvanceSection
@@ -507,6 +535,78 @@ function PayCode({ address }: { address: string }) {
   );
 }
 
+function OffersSection({
+  offers,
+  busy,
+  action,
+  onAccept,
+  onDecline,
+}: {
+  offers: EmploymentOffer[];
+  busy: boolean;
+  action: ActionState | null;
+  onAccept: (employer: string) => void;
+  onDecline: (employer: string) => void;
+}) {
+  return (
+    <section
+      className={`${CARD} border-coral/50`}
+      aria-labelledby="offers-title"
+    >
+      <h2 id="offers-title" className={SECTION_TITLE}>
+        {offers.length === 1
+          ? "Tienes una oferta de trabajo"
+          : `Tienes ${offers.length} ofertas de trabajo`}
+      </h2>
+      <p className="mt-1 text-sm leading-relaxed text-ink/70">
+        Solo si la aceptas, esa persona puede pagarte por DomesticPay y sus
+        pagos suman a tu historial. Si no la conoces, recházala.
+      </p>
+      <ul className="mt-4 divide-y divide-mist">
+        {offers.map(({ employer, employment }) => (
+          <li key={employer} className="py-4 first:pt-0 last:pb-0">
+            <p className="text-sm font-semibold text-ink">
+              Empleador/a{" "}
+              <span className="dp-tnum font-mono" title={employer}>
+                {shortAddress(employer)}
+              </span>
+            </p>
+            {employment && (
+              <p className="mt-1 text-sm text-ink/70">
+                Sueldo de{" "}
+                <span className="dp-tnum font-semibold text-ink">
+                  {stroopsToUsdc(BigInt(employment.salary))} USDC
+                </span>{" "}
+                · {formatPeriod(employment.period_ledgers).toLowerCase()}
+              </p>
+            )}
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onAccept(employer)}
+                className={BIG_BUTTON}
+              >
+                Aceptar
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onDecline(employer)}
+                className={GHOST_BUTTON}
+              >
+                Rechazar
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <ActionFeedback state={action} kind="accept" />
+      <ActionFeedback state={action} kind="decline" />
+    </section>
+  );
+}
+
 function EmptyState() {
   return (
     <section className={`${CARD} text-center`}>
@@ -546,7 +646,9 @@ function AdvanceSection({
   onRequest: (employer: string, amount: bigint) => void;
   onCancel: (employer: string) => void;
 }) {
-  const active = employers.filter((e) => e.employment?.active);
+  const active = employers.filter(
+    (e) => e.employment?.active && e.employment.accepted,
+  );
   const [selected, setSelected] = useState(active[0]?.employer ?? "");
   const [cents, setCents] = useState(0);
   const link = active.find((e) => e.employer === selected) ?? active[0];
@@ -814,15 +916,21 @@ function PaymentsSection({ history }: { history: PaymentRecord[] }) {
                   <p className="text-sm font-semibold text-ink/70">
                     {formatDate(record)}
                   </p>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                      record.on_time
-                        ? "bg-success/15 text-success"
-                        : "bg-warning/15 text-warning"
-                    }`}
-                  >
-                    {record.on_time ? "A tiempo" : "Tarde"}
-                  </span>
+                  {record.counted ? (
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                        record.on_time
+                          ? "bg-success/15 text-success-ink"
+                          : "bg-warning/15 text-ink"
+                      }`}
+                    >
+                      {record.on_time ? "A tiempo" : "Tarde"}
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-mist px-2.5 py-1 text-[11px] font-bold text-ink/75">
+                      Pago extra · no suma
+                    </span>
+                  )}
                 </div>
                 <p className="mt-1">
                   <Amount

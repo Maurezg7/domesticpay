@@ -34,7 +34,7 @@ if (typeof window !== "undefined") {
 export const networks = {
   testnet: {
     networkPassphrase: "Test SDF Network ; September 2015",
-    contractId: "CCPA5MLQNM6HJXXVTMUZPWHEBRBS53GEPDVG6V7KEDNVOL2PYP7QKYAM",
+    contractId: "CCMZNTLS4P44S2TWOMTEG6DL5OAYOHCFNU72LSW4S6BMNUWNGLJDRYVY",
   }
 } as const
 
@@ -43,6 +43,7 @@ export interface Config {
   default_ratio_bps: u32;
   grace_bps: u32;
   max_ratio_bps: u32;
+  min_period_ledgers: u32;
   min_ratio_bps: u32;
 }
 
@@ -59,6 +60,7 @@ export interface Advance {
 
 
 export interface Employment {
+  accepted: boolean;
   active: boolean;
   deposits: u32;
   employer: string;
@@ -99,6 +101,7 @@ export interface CreditProfile {
 
 
 export interface PaymentRecord {
+  counted: boolean;
   emergency: i128;
   employer: string;
   gross: i128;
@@ -122,8 +125,13 @@ export const Errors = {
   10: {message:"ExceedsCreditLimit"},
   11: {message:"InsufficientHistory"},
   12: {message:"InsufficientVault"},
-  13: {message:"InvalidConfig"}
+  13: {message:"InvalidConfig"},
+  14: {message:"EmploymentNotAccepted"},
+  15: {message:"TooManyPendingOffers"},
+  16: {message:"NoPendingOffer"}
 }
+
+
 
 
 
@@ -224,6 +232,12 @@ export interface Client {
   get_credit_limit: ({worker, employer}: {worker: string, employer: string}, options?: MethodOptions) => Promise<AssembledTransaction<i128>>
 
   /**
+   * Construct and simulate a accept_employment transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * The worker accepts a pending employment offer; only then can it be paid and scored.
+   */
+  accept_employment: ({worker, employer}: {worker: string, employer: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
    * Construct and simulate a get_payment_count transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   get_payment_count: ({worker}: {worker: string}, options?: MethodOptions) => Promise<AssembledTransaction<u32>>
@@ -232,6 +246,12 @@ export interface Client {
    * Construct and simulate a get_vault_balance transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   get_vault_balance: ({worker}: {worker: string}, options?: MethodOptions) => Promise<AssembledTransaction<i128>>
+
+  /**
+   * Construct and simulate a decline_employment transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * The worker declines a pending employment offer.
+   */
+  decline_employment: ({worker, employer}: {worker: string, employer: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a get_credit_profile transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -250,6 +270,12 @@ export interface Client {
    * Registers a new employment relationship or reactivates an inactive one preserving history.
    */
   register_employment: ({employer, worker, salary, period_ledgers}: {employer: string, worker: string, salary: i128, period_ledgers: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a get_pending_employers transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Employers whose offers wait for the worker's answer.
+   */
+  get_pending_employers: ({worker}: {worker: string}, options?: MethodOptions) => Promise<AssembledTransaction<Array<string>>>
 
   /**
    * Construct and simulate a set_emergency_fund_ratio transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -294,25 +320,30 @@ export class Client extends ContractClient {
         "AAAAAAAAAFdBcHByb3ZlcyBhIHBlbmRpbmcgYWR2YW5jZSwgcmV2YWxpZGF0aW5nIHRoZSBsaW1pdCBhbmQgdHJhbnNmZXJyaW5nIGVtcGxveWVyIC0+IHdvcmtlci4AAAAAD2FwcHJvdmVfYWR2YW5jZQAAAAACAAAAAAAAAAhlbXBsb3llcgAAABMAAAAAAAAABndvcmtlcgAAAAAAEwAAAAEAAAPpAAAH0AAAAAdBZHZhbmNlAAAAAAM=",
         "AAAAAAAAAE1SZXF1ZXN0cyBhIHNhbGFyeSBhZHZhbmNlIHVwIHRvIHRoZSB3b3JrZXIncyBjcmVkaXQgbGltaXQgd2l0aCB0aGlzIGVtcGxveWVyLgAAAAAAAA9yZXF1ZXN0X2FkdmFuY2UAAAAAAwAAAAAAAAAGd29ya2VyAAAAAAATAAAAAAAAAAhlbXBsb3llcgAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAEAAAPpAAAH0AAAAAdBZHZhbmNlAAAAAAM=",
         "AAAAAAAAAEdBZHZhbmNlIGxpbWl0IGZvciBvbmUgZW1wbG95bWVudCByZWxhdGlvbnNoaXAgKHNlZSAwNC1jcmVkaXQtbW9kZWwubWQpLgAAAAAQZ2V0X2NyZWRpdF9saW1pdAAAAAIAAAAAAAAABndvcmtlcgAAAAAAEwAAAAAAAAAIZW1wbG95ZXIAAAATAAAAAQAAAAs=",
+        "AAAAAAAAAFNUaGUgd29ya2VyIGFjY2VwdHMgYSBwZW5kaW5nIGVtcGxveW1lbnQgb2ZmZXI7IG9ubHkgdGhlbiBjYW4gaXQgYmUgcGFpZCBhbmQgc2NvcmVkLgAAAAARYWNjZXB0X2VtcGxveW1lbnQAAAAAAAACAAAAAAAAAAZ3b3JrZXIAAAAAABMAAAAAAAAACGVtcGxveWVyAAAAEwAAAAEAAAPpAAAAAgAAAAM=",
         "AAAAAAAAAAAAAAARZ2V0X3BheW1lbnRfY291bnQAAAAAAAABAAAAAAAAAAZ3b3JrZXIAAAAAABMAAAABAAAABA==",
         "AAAAAAAAAAAAAAARZ2V0X3ZhdWx0X2JhbGFuY2UAAAAAAAABAAAAAAAAAAZ3b3JrZXIAAAAAABMAAAABAAAACw==",
+        "AAAAAAAAAC9UaGUgd29ya2VyIGRlY2xpbmVzIGEgcGVuZGluZyBlbXBsb3ltZW50IG9mZmVyLgAAAAASZGVjbGluZV9lbXBsb3ltZW50AAAAAAACAAAAAAAAAAZ3b3JrZXIAAAAAABMAAAAAAAAACGVtcGxveWVyAAAAEwAAAAEAAAPpAAAAAgAAAAM=",
         "AAAAAAAAAFFQb3J0YWJsZSBjcmVkaXQgcGFzc3BvcnQgYWdncmVnYXRpbmcgZXZlcnkgZW1wbG95bWVudCByZWxhdGlvbnNoaXAgb2YgdGhlIHdvcmtlci4AAAAAAAASZ2V0X2NyZWRpdF9wcm9maWxlAAAAAAABAAAAAAAAAAZ3b3JrZXIAAAAAABMAAAABAAAH0AAAAA1DcmVkaXRQcm9maWxlAAAA",
         "AAAAAAAAAFdXaXRoZHJhd3MgcGFydCBvciBhbGwgb2YgdGhlIHdvcmtlcidzIGVtZXJnZW5jeSBmdW5kIGFuZCByZXR1cm5zIHRoZSByZW1haW5pbmcgYmFsYW5jZS4AAAAAEndpdGhkcmF3X2VtZXJnZW5jeQAAAAAAAgAAAAAAAAAGd29ya2VyAAAAAAATAAAAAAAAAAZhbW91bnQAAAAAAAsAAAABAAAD6QAAAAsAAAAD",
         "AAAAAAAAAFpSZWdpc3RlcnMgYSBuZXcgZW1wbG95bWVudCByZWxhdGlvbnNoaXAgb3IgcmVhY3RpdmF0ZXMgYW4gaW5hY3RpdmUgb25lIHByZXNlcnZpbmcgaGlzdG9yeS4AAAAAABNyZWdpc3Rlcl9lbXBsb3ltZW50AAAAAAQAAAAAAAAACGVtcGxveWVyAAAAEwAAAAAAAAAGd29ya2VyAAAAAAATAAAAAAAAAAZzYWxhcnkAAAAAAAsAAAAAAAAADnBlcmlvZF9sZWRnZXJzAAAAAAAEAAAAAQAAA+kAAAACAAAAAw==",
+        "AAAAAAAAADRFbXBsb3llcnMgd2hvc2Ugb2ZmZXJzIHdhaXQgZm9yIHRoZSB3b3JrZXIncyBhbnN3ZXIuAAAAFWdldF9wZW5kaW5nX2VtcGxveWVycwAAAAAAAAEAAAAAAAAABndvcmtlcgAAAAAAEwAAAAEAAAPqAAAAEw==",
         "AAAAAAAAAFRVcGRhdGVzIHRoZSB3b3JrZXIncyBlbWVyZ2VuY3kgZnVuZCBzYXZpbmdzIHJhdGlvIChpbiBicHMpIHdpdGhpbiBjb25maWd1cmVkIGJvdW5kcy4AAAAYc2V0X2VtZXJnZW5jeV9mdW5kX3JhdGlvAAAAAgAAAAAAAAAGd29ya2VyAAAAAAATAAAAAAAAAAlyYXRpb19icHMAAAAAAAAEAAAAAQAAA+kAAAACAAAAAw==",
-        "AAAAAQAAAAAAAAAAAAAABkNvbmZpZwAAAAAABAAAAAAAAAARZGVmYXVsdF9yYXRpb19icHMAAAAAAAAEAAAAAAAAAAlncmFjZV9icHMAAAAAAAAEAAAAAAAAAA1tYXhfcmF0aW9fYnBzAAAAAAAABAAAAAAAAAANbWluX3JhdGlvX2JwcwAAAAAAAAQ=",
+        "AAAAAQAAAAAAAAAAAAAABkNvbmZpZwAAAAAABQAAAAAAAAARZGVmYXVsdF9yYXRpb19icHMAAAAAAAAEAAAAAAAAAAlncmFjZV9icHMAAAAAAAAEAAAAAAAAAA1tYXhfcmF0aW9fYnBzAAAAAAAABAAAAAAAAAASbWluX3BlcmlvZF9sZWRnZXJzAAAAAAAEAAAAAAAAAA1taW5fcmF0aW9fYnBzAAAAAAAABA==",
         "AAAAAQAAAAAAAAAAAAAAB0FkdmFuY2UAAAAABwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAA9hcHByb3ZlZF9sZWRnZXIAAAAABAAAAAAAAAAIZW1wbG95ZXIAAAATAAAAAAAAAAtvdXRzdGFuZGluZwAAAAALAAAAAAAAABByZXF1ZXN0ZWRfbGVkZ2VyAAAABAAAAAAAAAAGc3RhdHVzAAAAAAfQAAAADUFkdmFuY2VTdGF0dXMAAAAAAAAAAAAABndvcmtlcgAAAAAAEw==",
-        "AAAAAQAAAAAAAAAAAAAACkVtcGxveW1lbnQAAAAAAAsAAAAAAAAABmFjdGl2ZQAAAAAAAQAAAAAAAAAIZGVwb3NpdHMAAAAEAAAAAAAAAAhlbXBsb3llcgAAABMAAAAAAAAAE2xhc3RfZGVwb3NpdF9sZWRnZXIAAAAABAAAAAAAAAAQb25fdGltZV9kZXBvc2l0cwAAAAQAAAAAAAAADnBlcmlvZF9sZWRnZXJzAAAAAAAEAAAAAAAAAAZyZWNlbnQAAAAAA+oAAAALAAAAAAAAAAZzYWxhcnkAAAAAAAsAAAAAAAAADHN0YXJ0X2xlZGdlcgAAAAQAAAAAAAAACnRvdGFsX3BhaWQAAAAAAAsAAAAAAAAABndvcmtlcgAAAAAAEw==",
+        "AAAAAQAAAAAAAAAAAAAACkVtcGxveW1lbnQAAAAAAAwAAAAAAAAACGFjY2VwdGVkAAAAAQAAAAAAAAAGYWN0aXZlAAAAAAABAAAAAAAAAAhkZXBvc2l0cwAAAAQAAAAAAAAACGVtcGxveWVyAAAAEwAAAAAAAAATbGFzdF9kZXBvc2l0X2xlZGdlcgAAAAAEAAAAAAAAABBvbl90aW1lX2RlcG9zaXRzAAAABAAAAAAAAAAOcGVyaW9kX2xlZGdlcnMAAAAAAAQAAAAAAAAABnJlY2VudAAAAAAD6gAAAAsAAAAAAAAABnNhbGFyeQAAAAAACwAAAAAAAAAMc3RhcnRfbGVkZ2VyAAAABAAAAAAAAAAKdG90YWxfcGFpZAAAAAAACwAAAAAAAAAGd29ya2VyAAAAAAAT",
         "AAAAAgAAAAAAAAAAAAAADUFkdmFuY2VTdGF0dXMAAAAAAAAFAAAAAAAAAAAAAAAJUmVxdWVzdGVkAAAAAAAAAAAAAAAAAAAGQWN0aXZlAAAAAAAAAAAAAAAAAAZSZXBhaWQAAAAAAAAAAAAAAAAACFJlamVjdGVkAAAAAAAAAAAAAAAJQ2FuY2VsbGVkAAAA",
         "AAAAAQAAAAAAAAAAAAAADUNyZWRpdFByb2ZpbGUAAAAAAAATAAAAAAAAABBhY3RpdmVfZW1wbG95ZXJzAAAABAAAAAAAAAAPYWR2YW5jZXNfcmVwYWlkAAAAAAQAAAAAAAAADmFkdmFuY2VzX3Rha2VuAAAAAAAEAAAAAAAAAAphdmdfaW5jb21lAAAAAAALAAAAAAAAABBpc3N1ZWRfYXRfbGVkZ2VyAAAABAAAAAAAAAATaXNzdWVkX2F0X3RpbWVzdGFtcAAAAAAGAAAAAAAAABBvbl90aW1lX2RlcG9zaXRzAAAABAAAAAAAAAAPcHVuY3R1YWxpdHlfYnBzAAAAAAQAAAAAAAAADXJlcGF5bWVudF9icHMAAAAAAAAEAAAAAAAAAAtzYXZpbmdzX2JwcwAAAAAEAAAAAAAAAAVzY29yZQAAAAAAAAQAAAAAAAAACnRlbnVyZV9icHMAAAAAAAQAAAAAAAAADnRlbnVyZV9sZWRnZXJzAAAAAAAEAAAAAAAAAAR0aWVyAAAAEQAAAAAAAAAOdG90YWxfZGVwb3NpdHMAAAAAAAQAAAAAAAAADHRvdGFsX2luY29tZQAAAAsAAAAAAAAADXZhdWx0X2JhbGFuY2UAAAAAAAALAAAAAAAAAAd2ZXJzaW9uAAAAAAQAAAAAAAAABndvcmtlcgAAAAAAEw==",
-        "AAAAAQAAAAAAAAAAAAAADVBheW1lbnRSZWNvcmQAAAAAAAAIAAAAAAAAAAllbWVyZ2VuY3kAAAAAAAALAAAAAAAAAAhlbXBsb3llcgAAABMAAAAAAAAABWdyb3NzAAAAAAAACwAAAAAAAAAGbGVkZ2VyAAAAAAAEAAAAAAAAAANuZXQAAAAACwAAAAAAAAAHb25fdGltZQAAAAABAAAAAAAAAAZyZXBhaWQAAAAAAAsAAAAAAAAACXRpbWVzdGFtcAAAAAAAAAY=",
-        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAADQAAAAAAAAANSW52YWxpZEFtb3VudAAAAAAAAAEAAAAAAAAADUludmFsaWRQZXJpb2QAAAAAAAACAAAAAAAAAAtTYW1lQWRkcmVzcwAAAAADAAAAAAAAABBFbXBsb3ltZW50RXhpc3RzAAAABAAAAAAAAAASRW1wbG95bWVudE5vdEZvdW5kAAAAAAAFAAAAAAAAABJFbXBsb3ltZW50SW5hY3RpdmUAAAAAAAYAAAAAAAAAEFJhdGlvT3V0T2ZCb3VuZHMAAAAHAAAAAAAAABJBZHZhbmNlQWxyZWFkeU9wZW4AAAAAAAgAAAAAAAAAEE5vUGVuZGluZ0FkdmFuY2UAAAAJAAAAAAAAABJFeGNlZWRzQ3JlZGl0TGltaXQAAAAAAAoAAAAAAAAAE0luc3VmZmljaWVudEhpc3RvcnkAAAAACwAAAAAAAAARSW5zdWZmaWNpZW50VmF1bHQAAAAAAAAMAAAAAAAAAA1JbnZhbGlkQ29uZmlnAAAAAAAADQ==",
+        "AAAAAQAAAAAAAAAAAAAADVBheW1lbnRSZWNvcmQAAAAAAAAJAAAAAAAAAAdjb3VudGVkAAAAAAEAAAAAAAAACWVtZXJnZW5jeQAAAAAAAAsAAAAAAAAACGVtcGxveWVyAAAAEwAAAAAAAAAFZ3Jvc3MAAAAAAAALAAAAAAAAAAZsZWRnZXIAAAAAAAQAAAAAAAAAA25ldAAAAAALAAAAAAAAAAdvbl90aW1lAAAAAAEAAAAAAAAABnJlcGFpZAAAAAAACwAAAAAAAAAJdGltZXN0YW1wAAAAAAAABg==",
+        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAEAAAAAAAAAANSW52YWxpZEFtb3VudAAAAAAAAAEAAAAAAAAADUludmFsaWRQZXJpb2QAAAAAAAACAAAAAAAAAAtTYW1lQWRkcmVzcwAAAAADAAAAAAAAABBFbXBsb3ltZW50RXhpc3RzAAAABAAAAAAAAAASRW1wbG95bWVudE5vdEZvdW5kAAAAAAAFAAAAAAAAABJFbXBsb3ltZW50SW5hY3RpdmUAAAAAAAYAAAAAAAAAEFJhdGlvT3V0T2ZCb3VuZHMAAAAHAAAAAAAAABJBZHZhbmNlQWxyZWFkeU9wZW4AAAAAAAgAAAAAAAAAEE5vUGVuZGluZ0FkdmFuY2UAAAAJAAAAAAAAABJFeGNlZWRzQ3JlZGl0TGltaXQAAAAAAAoAAAAAAAAAE0luc3VmZmljaWVudEhpc3RvcnkAAAAACwAAAAAAAAARSW5zdWZmaWNpZW50VmF1bHQAAAAAAAAMAAAAAAAAAA1JbnZhbGlkQ29uZmlnAAAAAAAADQAAAAAAAAAVRW1wbG95bWVudE5vdEFjY2VwdGVkAAAAAAAADgAAAAAAAAAUVG9vTWFueVBlbmRpbmdPZmZlcnMAAAAPAAAAAAAAAA5Ob1BlbmRpbmdPZmZlcgAAAAAAEA==",
         "AAAABQAAAAAAAAAAAAAADFJhdGlvVXBkYXRlZAAAAAEAAAANcmF0aW9fdXBkYXRlZAAAAAAAAAIAAAAAAAAABndvcmtlcgAAAAAAEwAAAAEAAAAAAAAACXJhdGlvX2JwcwAAAAAAAAQAAAAAAAAAAg==",
         "AAAABQAAAAAAAAAAAAAADUFkdmFuY2VSZXBhaWQAAAAAAAABAAAADmFkdmFuY2VfcmVwYWlkAAAAAAADAAAAAAAAAAZ3b3JrZXIAAAAAABMAAAABAAAAAAAAAAhlbXBsb3llcgAAABMAAAABAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAAAAAAAg==",
         "AAAABQAAAAAAAAAAAAAAD0FkdmFuY2VBcHByb3ZlZAAAAAABAAAAEGFkdmFuY2VfYXBwcm92ZWQAAAADAAAAAAAAAAZ3b3JrZXIAAAAAABMAAAABAAAAAAAAAAhlbXBsb3llcgAAABMAAAABAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAAAAAAAg==",
-        "AAAABQAAAAAAAAAAAAAAD1NhbGFyeURlcG9zaXRlZAAAAAABAAAAEHNhbGFyeV9kZXBvc2l0ZWQAAAAIAAAAAAAAAAZ3b3JrZXIAAAAAABMAAAABAAAAAAAAAAhlbXBsb3llcgAAABMAAAABAAAAAAAAAAVncm9zcwAAAAAAAAsAAAAAAAAAAAAAAAZyZXBhaWQAAAAAAAsAAAAAAAAAAAAAAAllbWVyZ2VuY3kAAAAAAAALAAAAAAAAAAAAAAADbmV0AAAAAAsAAAAAAAAAAAAAAAdvbl90aW1lAAAAAAEAAAAAAAAAAAAAAAVpbmRleAAAAAAAAAQAAAAAAAAAAg==",
+        "AAAABQAAAAAAAAAAAAAAD1NhbGFyeURlcG9zaXRlZAAAAAABAAAAEHNhbGFyeV9kZXBvc2l0ZWQAAAAJAAAAAAAAAAZ3b3JrZXIAAAAAABMAAAABAAAAAAAAAAhlbXBsb3llcgAAABMAAAABAAAAAAAAAAVncm9zcwAAAAAAAAsAAAAAAAAAAAAAAAZyZXBhaWQAAAAAAAsAAAAAAAAAAAAAAAllbWVyZ2VuY3kAAAAAAAALAAAAAAAAAAAAAAADbmV0AAAAAAsAAAAAAAAAAAAAAAdvbl90aW1lAAAAAAEAAAAAAAAAAAAAAAdjb3VudGVkAAAAAAEAAAAAAAAAAAAAAAVpbmRleAAAAAAAAAQAAAAAAAAAAg==",
         "AAAABQAAAAAAAAAAAAAAEEFkdmFuY2VSZXF1ZXN0ZWQAAAABAAAAEWFkdmFuY2VfcmVxdWVzdGVkAAAAAAAAAwAAAAAAAAAGd29ya2VyAAAAAAATAAAAAQAAAAAAAAAIZW1wbG95ZXIAAAATAAAAAQAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAAI=",
         "AAAABQAAAAAAAAAAAAAAEkVtZXJnZW5jeVdpdGhkcmF3bgAAAAAAAQAAABNlbWVyZ2VuY3lfd2l0aGRyYXduAAAAAAMAAAAAAAAABndvcmtlcgAAAAAAEwAAAAEAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAAAAAAACXJlbWFpbmluZwAAAAAAAAsAAAAAAAAAAg==",
+        "AAAABQAAAAAAAAAAAAAAEkVtcGxveW1lbnRBY2NlcHRlZAAAAAAAAQAAABNlbXBsb3ltZW50X2FjY2VwdGVkAAAAAAIAAAAAAAAABndvcmtlcgAAAAAAEwAAAAEAAAAAAAAACGVtcGxveWVyAAAAEwAAAAEAAAAC",
+        "AAAABQAAAAAAAAAAAAAAEkVtcGxveW1lbnREZWNsaW5lZAAAAAAAAQAAABNlbXBsb3ltZW50X2RlY2xpbmVkAAAAAAIAAAAAAAAABndvcmtlcgAAAAAAEwAAAAEAAAAAAAAACGVtcGxveWVyAAAAEwAAAAEAAAAC",
         "AAAABQAAAAAAAAAAAAAAFEVtcGxveW1lbnRSZWdpc3RlcmVkAAAAAQAAABVlbXBsb3ltZW50X3JlZ2lzdGVyZWQAAAAAAAAEAAAAAAAAAAZ3b3JrZXIAAAAAABMAAAABAAAAAAAAAAhlbXBsb3llcgAAABMAAAABAAAAAAAAAAZzYWxhcnkAAAAAAAsAAAAAAAAAAAAAAA5wZXJpb2RfbGVkZ2VycwAAAAAABAAAAAAAAAAC" ]),
       options
     )
@@ -334,11 +365,14 @@ export class Client extends ContractClient {
         approve_advance: this.txFromJSON<Result<Advance>>,
         request_advance: this.txFromJSON<Result<Advance>>,
         get_credit_limit: this.txFromJSON<i128>,
+        accept_employment: this.txFromJSON<Result<void>>,
         get_payment_count: this.txFromJSON<u32>,
         get_vault_balance: this.txFromJSON<i128>,
+        decline_employment: this.txFromJSON<Result<void>>,
         get_credit_profile: this.txFromJSON<CreditProfile>,
         withdraw_emergency: this.txFromJSON<Result<i128>>,
         register_employment: this.txFromJSON<Result<void>>,
+        get_pending_employers: this.txFromJSON<Array<string>>,
         set_emergency_fund_ratio: this.txFromJSON<Result<void>>
   }
 }

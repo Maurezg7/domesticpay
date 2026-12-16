@@ -21,12 +21,13 @@ import {
   txExplorerUrl,
   type TxStep,
 } from "@/lib/employer";
-import { formatUsdc, stroopsToUsdc, usdcToStroops } from "@/lib/format";
 import {
-  connectWallet,
-  disconnectWallet,
-  restoreWallet,
-} from "@/lib/wallet";
+  formatPeriod,
+  formatUsdc,
+  stroopsToUsdc,
+  usdcToStroops,
+} from "@/lib/format";
+import { connectWallet, disconnectWallet, restoreWallet } from "@/lib/wallet";
 import { SplitPreview } from "./SplitPreview";
 
 type ActionKind = "add" | "pay" | "approve" | "reject";
@@ -83,9 +84,7 @@ const ERROR_BOX =
 const ADDRESS_PATTERN = /\b[GC][A-Z2-7]{55}\b/;
 
 function isValidWorkerAddress(value: string): boolean {
-  return (
-    StrKey.isValidEd25519PublicKey(value) || StrKey.isValidContract(value)
-  );
+  return StrKey.isValidEd25519PublicKey(value) || StrKey.isValidContract(value);
 }
 
 function parseWorkerInput(input: string): string | null {
@@ -159,7 +158,8 @@ async function fetchWorkersMap(
 ): Promise<Record<string, WorkerInfo>> {
   const entries = await Promise.all(
     addresses.map(
-      async (worker) => [worker, await loadWorkerInfo(employer, worker)] as const,
+      async (worker) =>
+        [worker, await loadWorkerInfo(employer, worker)] as const,
     ),
   );
   return Object.fromEntries(entries);
@@ -171,14 +171,6 @@ function pickDefaultWorker(
 ): string | null {
   const active = addresses.find((worker) => map[worker]?.employment?.active);
   return active ?? addresses[0] ?? null;
-}
-
-function formatPeriod(periodLedgers: number): string {
-  const days = periodLedgers / LEDGERS_PER_DAY;
-  if (Number.isInteger(days)) {
-    return days === 1 ? "Cada día" : `Cada ${days} días`;
-  }
-  return `Aprox. cada ${Math.max(1, Math.round(days))} días`;
 }
 
 function formatTimestamp(timestamp: bigint | number): string {
@@ -521,7 +513,9 @@ export function EmployerPanel() {
       return;
     }
     if (worker === address) {
-      setAddFormError("La trabajadora no puede ser la misma persona que el empleador.");
+      setAddFormError(
+        "La trabajadora no puede ser la misma persona que el empleador.",
+      );
       return;
     }
 
@@ -550,7 +544,7 @@ export function EmployerPanel() {
       setAddSalaryInput("");
       setReceipt({
         kind: "add",
-        title: `Registramos a ${shortAddress(worker)}`,
+        title: `Enviamos la oferta a ${shortAddress(worker)}. Falta que la acepte desde su app.`,
         hash,
       });
       const map = await fetchWorkersMap(address, nextAddresses);
@@ -664,7 +658,9 @@ export function EmployerPanel() {
       const nextEmployment = nextSelected
         ? workers[nextSelected]?.employment
         : null;
-      setSalaryInput(nextEmployment ? stroopsToUsdc(nextEmployment.salary) : "");
+      setSalaryInput(
+        nextEmployment ? stroopsToUsdc(nextEmployment.salary) : "",
+      );
       setPreview(null);
       setPreviewError(null);
       setPreviewNonce((value) => value + 1);
@@ -678,7 +674,9 @@ export function EmployerPanel() {
 
   const canPay =
     !busy &&
-    Boolean(address && selectedWorker && employment?.active) &&
+    Boolean(
+      address && selectedWorker && employment?.active && employment.accepted,
+    ) &&
     Boolean(preview) &&
     !salaryError &&
     amountStroops !== null;
@@ -869,8 +867,13 @@ export function EmployerPanel() {
                           </span>
                           {!info ? (
                             <span className="h-4 w-14 animate-pulse rounded-full bg-tinta/10 motion-reduce:animate-none" />
+                          ) : infoEmployment?.active &&
+                            !infoEmployment.accepted ? (
+                            <span className="rounded-full bg-[#C98A1B]/10 px-2 py-0.5 text-xs font-semibold text-[#8A5A0B]">
+                              Por aceptar
+                            </span>
                           ) : infoEmployment?.active ? (
-                            <span className="rounded-full bg-[#2F9E6B]/10 px-2 py-0.5 text-xs font-semibold text-[#2F9E6B]">
+                            <span className="rounded-full bg-[#2F9E6B]/10 px-2 py-0.5 text-xs font-semibold text-[#1F6F4A]">
                               Activa
                             </span>
                           ) : infoEmployment ? (
@@ -911,7 +914,7 @@ export function EmployerPanel() {
                         Agregar trabajadora
                       </h2>
                       <p className="mt-1 max-w-xl text-sm leading-relaxed text-tinta/60">
-                        Pegá su código para cobrar o el link de invitación. El
+                        Pega su código para cobrar o el link de invitación. El
                         registro queda guardado en la cadena.
                       </p>
                     </div>
@@ -1016,7 +1019,8 @@ export function EmployerPanel() {
                           : "Registrar trabajadora"}
                       </button>
                       <p className="text-xs text-tinta/50">
-                        Vas a firmar con tu billetera. No se cobra nada todavía.
+                        Vas a firmar con tu billetera. No se cobra nada todavía:
+                        ella tiene que aceptar la oferta desde su app.
                       </p>
                     </div>
                   </form>
@@ -1039,7 +1043,7 @@ export function EmployerPanel() {
                       className="mx-auto"
                     />
                     <h2 className="mt-4 text-xl font-extrabold tracking-tight text-tinta">
-                      Empezá con tu primera trabajadora
+                      Empieza con tu primera trabajadora
                     </h2>
                     <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-tinta/60">
                       Agrega su código para cobrar y su sueldo. Después vas a
@@ -1057,17 +1061,17 @@ export function EmployerPanel() {
                 )
               ) : (
                 <>
-                  {(actionStep &&
-                    (actionKind === "approve" || actionKind === "reject")) && (
-                    <div
-                      role="status"
-                      aria-live="polite"
-                      className="flex items-center gap-3 rounded-2xl border border-tinta/10 bg-white px-4 py-3 text-sm font-medium text-tinta shadow-sm"
-                    >
-                      <Spinner />
-                      {STEP_LABEL[actionStep]}
-                    </div>
-                  )}
+                  {actionStep &&
+                    (actionKind === "approve" || actionKind === "reject") && (
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        className="flex items-center gap-3 rounded-2xl border border-tinta/10 bg-white px-4 py-3 text-sm font-medium text-tinta shadow-sm"
+                      >
+                        <Spinner />
+                        {STEP_LABEL[actionStep]}
+                      </div>
+                    )}
                   {actionError &&
                     (actionError.kind === "approve" ||
                       actionError.kind === "reject") && (
@@ -1104,8 +1108,12 @@ export function EmployerPanel() {
                       </div>
                       {!selectedInfo ? (
                         <span className="h-5 w-16 animate-pulse rounded-full bg-tinta/10 motion-reduce:animate-none" />
+                      ) : employment?.active && !employment.accepted ? (
+                        <span className="rounded-full bg-[#C98A1B]/10 px-2.5 py-1 text-xs font-semibold text-[#8A5A0B]">
+                          Esperando que acepte
+                        </span>
                       ) : employment?.active ? (
-                        <span className="rounded-full bg-[#2F9E6B]/10 px-2.5 py-1 text-xs font-semibold text-[#2F9E6B]">
+                        <span className="rounded-full bg-[#2F9E6B]/10 px-2.5 py-1 text-xs font-semibold text-[#1F6F4A]">
                           Relación activa
                         </span>
                       ) : employment ? (
@@ -1160,6 +1168,20 @@ export function EmployerPanel() {
                       </div>
                     )}
 
+                    {employment?.active && !employment.accepted && (
+                      <div className={`mt-4 ${WARNING_BOX}`}>
+                        <p className="font-semibold">
+                          Falta que ella acepte la relación laboral.
+                        </p>
+                        <p className="mt-1">
+                          Para proteger su historial, nadie puede pagarle ni
+                          sumar a su pasaporte sin su permiso. Pídele que abra
+                          su app de trabajadora y acepte tu oferta; después vas
+                          a poder pagarle desde aquí.
+                        </p>
+                      </div>
+                    )}
+
                     {employment && !employment.active && (
                       <p className={`mt-4 ${WARNING_BOX}`}>
                         Esta relación está inactiva. Vuelve a registrarla desde
@@ -1188,7 +1210,11 @@ export function EmployerPanel() {
                           <button
                             type="button"
                             onClick={handleApproveAdvance}
-                            disabled={busy || !employment?.active}
+                            disabled={
+                              busy ||
+                              !employment?.active ||
+                              !employment.accepted
+                            }
                             className={DARK_BUTTON}
                           >
                             {actionKind === "approve" && actionStep && (
@@ -1226,7 +1252,7 @@ export function EmployerPanel() {
                     </div>
                   )}
 
-                  {employment?.active && (
+                  {employment?.active && employment.accepted && (
                     <div className={CARD_CLASS}>
                       <h3 className="text-xl font-extrabold tracking-tight text-tinta">
                         Pagar sueldo
@@ -1283,7 +1309,8 @@ export function EmployerPanel() {
                           <div className="mt-3">
                             {salaryError ? (
                               <div className="rounded-2xl border border-dashed border-tinta/20 px-4 py-5 text-sm text-tinta/60">
-                                Ingresa un monto válido para ver la vista previa.
+                                Ingresa un monto válido para ver la vista
+                                previa.
                               </div>
                             ) : previewError ? (
                               <div role="alert" className={ERROR_BOX}>
@@ -1361,6 +1388,13 @@ export function EmployerPanel() {
                           <div className="mt-3">
                             <SplitPreview record={receipt.payment} compact />
                           </div>
+                          {!receipt.payment.counted && (
+                            <p className="mt-3 text-xs leading-relaxed text-tinta/70">
+                              Ya había un pago en este período: el dinero llegó,
+                              pero este pago extra no suma a su historial
+                              crediticio. Solo cuenta un pago por período.
+                            </p>
+                          )}
                           <TxLink hash={receipt.hash} />
                         </div>
                       )}
@@ -1430,15 +1464,21 @@ export function EmployerPanel() {
                                 <span className="text-sm font-semibold text-tinta">
                                   {formatTimestamp(record.timestamp)}
                                 </span>
-                                <span
-                                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                                    record.on_time
-                                      ? "bg-[#2F9E6B]/10 text-[#2F9E6B]"
-                                      : "bg-[#C98A1B]/10 text-[#C98A1B]"
-                                  }`}
-                                >
-                                  {record.on_time ? "A tiempo" : "Tarde"}
-                                </span>
+                                {record.counted ? (
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                                      record.on_time
+                                        ? "bg-[#2F9E6B]/10 text-[#1F6F4A]"
+                                        : "bg-[#C98A1B]/10 text-[#8A5A0B]"
+                                    }`}
+                                  >
+                                    {record.on_time ? "A tiempo" : "Tarde"}
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full bg-tinta/10 px-2 py-0.5 text-xs font-semibold text-tinta/70">
+                                    Pago extra · no suma
+                                  </span>
+                                )}
                               </div>
                               <span className="text-base font-bold tabular-nums text-tinta">
                                 {formatUsdc(record.gross)}

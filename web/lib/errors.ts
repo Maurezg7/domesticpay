@@ -14,6 +14,9 @@ export const CONTRACT_ERRORS: Record<number, string> = {
   11: "Todavía no tienes historial suficiente para pedir un adelanto.",
   12: "No tienes saldo suficiente en tu fondo de emergencia.",
   13: "La configuración del contrato no es válida.",
+  14: "La trabajadora todavía no aceptó esta relación laboral. Pídele que la acepte desde su app.",
+  15: "Esta trabajadora tiene demasiadas ofertas pendientes. Pídele que acepte o rechace alguna.",
+  16: "No hay una oferta pendiente de este empleador/a.",
 };
 
 const GENERIC_ERROR =
@@ -21,8 +24,7 @@ const GENERIC_ERROR =
 
 /** Extracts the numeric contract error code from an RPC / SDK error, if present. */
 export function getContractErrorCode(error: unknown): number | null {
-  const message =
-    error instanceof Error ? error.message : String(error ?? "");
+  const message = error instanceof Error ? error.message : String(error ?? "");
   const match = message.match(/Error\(Contract,\s*#(\d+)\)/);
   if (!match) return null;
   const code = Number(match[1]);
