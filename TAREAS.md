@@ -29,7 +29,7 @@ Cada tarea termina con `cargo test` y `cargo clippy --all-targets -- -D warnings
 
 ## Próximas fases (esperan datos del humano; todavía no son tareas ejecutables)
 
-- ✅ Stellar CLI 30.0.1 y pnpm 12 instalados con Homebrew (15 dic).
+- ✅ Stellar CLI 30.1.0 instalado en ~/.local/bin desde la release oficial (16 dic); `stellar contract build` OK (wasm 25.5K). pnpm 12 instalado (15 dic).
 - ⏸ [constructor] Día 6 (H2): `scripts/deploy.sh` y `scripts/bindings.sh`, identidades de testnet, trustline y faucet de USDC de Circle, deploy y prueba por CLI de todo el flujo. Necesita: repo público y fondos de testnet.
 - ⏸ [constructor] Días 7-8 (H3): Next.js + Tailwind + bindings, Wallets Kit, `/employer` y `/worker` con Freighter, deploy en Vercel. Necesita: nombre en Vercel.
 - ⏸ [constructor] Días 9-10 (H4): passkeys con Smart Account Kit y `/api/send` al relayer. Necesita: `RELAYER_API_KEY`, `accountWasmHash` y `webauthnVerifierAddress` de fuentes oficiales.

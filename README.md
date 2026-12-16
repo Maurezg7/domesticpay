@@ -47,7 +47,7 @@ When an employer calls `deposit_salary(employer, worker, amount)`:
   ```bash
   rustup target add wasm32v1-none
   ```
-- [Stellar CLI](https://developers.stellar.org/docs/tools/cli) (tested with `v30.0.1`) for building the `.wasm` artifact.
+- [Stellar CLI](https://developers.stellar.org/docs/tools/cli) (tested with `v30.1.0`) for building the `.wasm` artifact.
 
 ### Commands
 
