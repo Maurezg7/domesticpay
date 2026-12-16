@@ -53,7 +53,7 @@ type ActionError = {
 
 const STEP_LABEL: Record<TxStep, string> = {
   preparing: "Preparando la operación…",
-  signing: "Firmá en tu billetera…",
+  signing: "Firma en tu billetera…",
   sending: "Enviando a la red…",
 };
 
@@ -362,7 +362,7 @@ export function EmployerPanel() {
   let amountStroops: bigint | null = null;
   let salaryError: string | null = null;
   if (!salaryInput.trim()) {
-    salaryError = "Ingresá el monto del sueldo.";
+    salaryError = "Ingresa el monto del sueldo.";
   } else {
     try {
       amountStroops = usdcToStroops(salaryInput);
@@ -371,7 +371,7 @@ export function EmployerPanel() {
         amountStroops = null;
       }
     } catch {
-      salaryError = "Ingresá un monto válido (hasta 7 decimales).";
+      salaryError = "Ingresa un monto válido (hasta 7 decimales).";
     }
   }
 
@@ -505,7 +505,7 @@ export function EmployerPanel() {
     const worker = parseWorkerInput(addWorkerInput);
     if (!worker) {
       setAddFormError(
-        "Ingresá un código para cobrar válido (empieza con G o C) o pegá el link de invitación.",
+        "Ingresa un código para cobrar válido (empieza con G o C) o pega el link de invitación.",
       );
       return;
     }
@@ -513,7 +513,7 @@ export function EmployerPanel() {
     try {
       salary = usdcToStroops(addSalaryInput);
     } catch {
-      setAddFormError("Ingresá un sueldo válido en USDC.");
+      setAddFormError("Ingresa un sueldo válido en USDC.");
       return;
     }
     if (salary <= 0n) {
@@ -693,7 +693,7 @@ export function EmployerPanel() {
           Tu panel de pagos
         </h1>
         <p className="max-w-2xl leading-relaxed text-tinta/70">
-          Conectá tu billetera, pagá el sueldo en una sola operación y revisá
+          Conecta tu billetera, paga el sueldo en una sola operación y revisa
           los adelantos y el historial de tus trabajadoras.
         </p>
       </div>
@@ -709,10 +709,10 @@ export function EmployerPanel() {
             unoptimized
           />
           <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-tinta">
-            Conectá tu billetera
+            Conecta tu billetera
           </h2>
           <p className="mt-2 leading-relaxed text-tinta/70">
-            Usá Freighter en la red de prueba (testnet) para registrar a tus
+            Usa Freighter en la red de prueba (testnet) para registrar a tus
             trabajadoras, pagar sueldos y aprobar adelantos.
           </p>
           {walletError && (
@@ -788,7 +788,7 @@ export function EmployerPanel() {
                   ) : null}
                   {balance === 0n && !balanceLoading && !balanceError && (
                     <p className="mt-1 text-xs text-tinta/60">
-                      Necesitás USDC de testnet para pagar sueldos.
+                      Necesitas USDC de testnet para pagar sueldos.
                     </p>
                   )}
                 </div>
@@ -839,7 +839,7 @@ export function EmployerPanel() {
                   ))
                 ) : workerAddresses.length === 0 ? (
                   <p className="rounded-2xl border border-dashed border-tinta/20 px-4 py-5 text-sm leading-relaxed text-tinta/60">
-                    Todavía no agregaste trabajadoras. Registrá a la primera
+                    Todavía no agregaste trabajadoras. Registra a la primera
                     para empezar a pagar su sueldo.
                   </p>
                 ) : (
@@ -1042,7 +1042,7 @@ export function EmployerPanel() {
                       Empezá con tu primera trabajadora
                     </h2>
                     <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-tinta/60">
-                      Agregá su código para cobrar y su sueldo. Después vas a
+                      Agrega su código para cobrar y su sueldo. Después vas a
                       poder pagarle en un solo paso.
                     </p>
                     <button
@@ -1162,7 +1162,7 @@ export function EmployerPanel() {
 
                     {employment && !employment.active && (
                       <p className={`mt-4 ${WARNING_BOX}`}>
-                        Esta relación está inactiva. Volvé a registrarla desde
+                        Esta relación está inactiva. Vuelve a registrarla desde
                         &quot;Agregar&quot; para reactivarla y conservar su
                         historial.
                       </p>
@@ -1262,7 +1262,7 @@ export function EmployerPanel() {
                           </div>
                           <p className="mt-2 text-xs leading-relaxed text-tinta/60">
                             Sueldo pactado: {formatUsdc(employment.salary)}.
-                            Podés ajustar el monto de este pago.
+                            Puedes ajustar el monto de este pago.
                           </p>
                           {salaryError && (
                             <p role="alert" className={`mt-3 ${ERROR_BOX}`}>
@@ -1283,7 +1283,7 @@ export function EmployerPanel() {
                           <div className="mt-3">
                             {salaryError ? (
                               <div className="rounded-2xl border border-dashed border-tinta/20 px-4 py-5 text-sm text-tinta/60">
-                                Ingresá un monto válido para ver la vista previa.
+                                Ingresa un monto válido para ver la vista previa.
                               </div>
                             ) : previewError ? (
                               <div role="alert" className={ERROR_BOX}>
@@ -1414,7 +1414,7 @@ export function EmployerPanel() {
                           Todavía no hay pagos con esta trabajadora
                         </p>
                         <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-tinta/60">
-                          Pagá su primer sueldo para empezar a construir su
+                          Paga su primer sueldo para empezar a construir su
                           historial.
                         </p>
                       </div>

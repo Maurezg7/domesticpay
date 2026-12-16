@@ -307,7 +307,7 @@ export function actionErrorMessage(error: unknown): string {
     message.includes("is not available") ||
     message.includes("not installed")
   ) {
-    return "No encontramos Freighter. Instalá la billetera y recargá la página.";
+    return "No encontramos Freighter. Instala la billetera y recarga la página.";
   }
   return contractErrorMessage(error);
 }

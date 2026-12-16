@@ -77,10 +77,10 @@ Las cards CSS se quedan para el resto de la web; la landing tiene una escena ins
 ## UX
 
 - **Un objetivo por pantalla** y un solo CTA coral por vista.
-- Estados de cada transacción: `preparando → firmá en tu wallet → enviando → confirmado ✓ (link a stellar.expert)` o error traducido de `web/lib/errors.ts`. Nunca un spinner mudo.
+- Estados de cada transacción: `preparando → firma en tu billetera → enviando → confirmado ✓ (link a stellar.expert)` o error traducido de `web/lib/errors.ts`. Nunca un spinner mudo.
 - **Skeletons** con la forma del contenido real mientras se lee el contrato, nunca pantallas en blanco.
 - Lenguaje: tuteo, frases cortas. "Fondo de emergencia", "código para cobrar", "adelanto sin intereses". Nunca "vault", "address", "tx", "stroops".
-- Vacíos con intención: si no hay pagos, una ilustración simple con el `mark` y el siguiente paso ("Pedile a tu empleador tu primer pago con tu código para cobrar").
+- Vacíos con intención: si no hay pagos, una ilustración simple con el `mark` y el siguiente paso ("Pídele a tu empleador tu primer pago con tu código para cobrar").
 - Confirmaciones con celebración sobria: el monto cuenta hacia arriba y la capa coral "cae" al fondo de emergencia.
 
 ## Referencias (investigadas el 16/12/2026) y qué tomamos

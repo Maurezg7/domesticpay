@@ -444,7 +444,7 @@ export function LandingStory({ demo }: { demo: LandingDemo | null }) {
               rel="noreferrer"
               className="mt-3 inline-block text-sm font-semibold text-coral underline-offset-4 hover:underline"
             >
-              Verificá esta transacción en stellar.expert ↗
+              Verifica esta transacción en stellar.expert ↗
             </a>
           </>
         ) : (
