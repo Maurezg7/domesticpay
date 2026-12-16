@@ -22,7 +22,7 @@
 |---|---|
 | Rust | stable reciente; target **`wasm32v1-none`** (`rustup target add wasm32v1-none`) |
 | `soroban-sdk` | **29.x** recomendado (la implementación de referencia está verificada con 29.0.1: 10 tests en verde, clippy limpio). Ya existe 30.0.0 en crates.io (testnet está en protocolo 30); 29 funciona en testnet y en mainnet (P29), por eso se prefiere. |
-| Stellar CLI (`stellar`) | **v28+** (`cargo install --locked stellar-cli` o binario oficial) |
+| Stellar CLI (`stellar`) | **v28+**; instalado 30.1.0 (binario oficial de GitHub Releases) |
 | Build | `stellar contract build` → `target/wasm32v1-none/release/domesticpay.wasm` |
 
 `Cargo.toml` del contrato:
@@ -81,7 +81,7 @@ Cambios de API a tener en cuenta (SDK ≥ 23/25):
 |---|---|
 | Emisor (Circle, testnet) | `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` |
 | Contrato SAC (C-address) | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` → **verificar** con `stellar contract id asset --asset USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5 --network testnet` |
-| Faucet | https://faucet.circle.com (elegir Stellar Testnet). Da ~10–20 USDC por pedido con límite de frecuencia por dirección: planificar con tiempo (ADR-010). |
+| Faucet | ~~https://faucet.circle.com~~: al 16/12/2026 ya no lista Stellar. Se compra USDC de testnet con XLM de Friendbot en el DEX de testnet: trustline + `stellar tx new path-payment-strict-receive --send-asset native --dest-asset USDC:<emisor>` (~0.43 XLM por USDC). Ver `scripts/smoke-test.sh`. |
 | Decimales | 7 |
 
 - Cuentas clásicas (`G...`, ej. el empleador) **necesitan trustline** a USDC antes de recibir del faucet.

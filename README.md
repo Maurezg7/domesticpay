@@ -35,8 +35,10 @@ When an employer calls `deposit_salary(employer, worker, amount)`:
 - **Phase 1 — Core Smart Contract: Complete**
   - Full Soroban contract implemented in Rust (`soroban-sdk` 29): employment lifecycle (multi-employer), atomic `deposit_salary` split, pure credit limit and scoring model, advance request/approve/cancel/reject/repay lifecycle, emergency vault withdrawals, and admin configuration/upgrade.
   - **56/56 unit tests passing** (`cargo test`), covering table tests from the credit model, accounting invariants, ledger-based punctuality, auth enforcement, TTL extensions, and edge cases.
+- **Phase 2 — Testnet deployment: Live**
+  - Contract ID: [`CCPA5MLQNM6HJXXVTMUZPWHEBRBS53GEPDVG6V7KEDNVOL2PYP7QKYAM`](https://stellar.expert/explorer/testnet/contract/CCPA5MLQNM6HJXXVTMUZPWHEBRBS53GEPDVG6V7KEDNVOL2PYP7QKYAM) (token: Circle testnet USDC SAC `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`). Full details in [`deployments/testnet.json`](deployments/testnet.json).
+  - Verifiable end-to-end run (`./scripts/smoke-test.sh`): [`register_employment`](https://stellar.expert/explorer/testnet/tx/bbb6c46a7bf23f638714ed76f69d3023c54a0ffcf935f04273db405569a253e1) and an atomic [`deposit_salary`](https://stellar.expert/explorer/testnet/tx/df135b23b62f3e2b4bba46070b84760b2897c6263398055d50f1998a3ebbdb44) of 100 USDC → 10 USDC to the emergency vault + 90 USDC net to the worker in one transaction.
 - **Pending (next phases):**
-  - Stellar Testnet deployment, verified contract ID / transaction hashes, and TypeScript bindings generation.
   - Next.js web app (employer view with Stellar Wallets Kit, mobile-first worker view with OpenZeppelin Smart Account passkeys + relayer, and public `/passport/[address]` verifier view).
 
 ## Running Tests & Building Wasm
@@ -62,7 +64,14 @@ cargo clippy --all-targets -- -D warnings
 # Build the Soroban contract to Wasm
 stellar contract build
 # Output: target/wasm32v1-none/release/domesticpay.wasm
+
+# Deploy to testnet, regenerate TS bindings and run an on-chain smoke test
+./scripts/deploy.sh          # creates/funds the "admin" identity if missing
+./scripts/bindings.sh        # -> web/packages/domesticpay
+./scripts/smoke-test.sh      # register_employment + deposit_salary with testnet USDC
 ```
+
+> Testnet USDC: the Circle faucet no longer lists Stellar, so the scripts buy Circle testnet USDC with Friendbot XLM on the testnet DEX (`stellar tx new path-payment-strict-receive`).
 
 ## Repository Structure
 
