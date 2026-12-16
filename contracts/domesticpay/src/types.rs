@@ -113,6 +113,8 @@ pub struct CreditProfile {
     pub advances_taken: u32,
     pub advances_repaid: u32,
     pub repayment_bps: u32,
+    pub tenure_bps: u32,  // score component: payments counted toward full tenure
+    pub savings_bps: u32, // score component: emergency vault vs average income
     pub vault_balance: i128,
     pub active_employers: u32,
     pub issued_at_ledger: u32,
