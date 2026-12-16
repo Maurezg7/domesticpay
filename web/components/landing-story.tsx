@@ -45,14 +45,27 @@ const ACT_NOTES: Record<1 | 2 | 3, { badge: string; note: string }> = {
   },
 };
 
-const PASSPORT_PREVIEW_BARS = [
-  { label: "Puntualidad", pct: 95, tone: "bg-success" },
-  { label: "Antigüedad", pct: 83, tone: "bg-bone/75" },
-  { label: "Repago", pct: 100, tone: "bg-coral" },
-  { label: "Ahorro", pct: 72, tone: "bg-coral/70" },
-];
+const BAR_TONES = ["bg-success", "bg-bone/75", "bg-coral", "bg-coral/70"];
 
-export function LandingStory() {
+/** Real data read from the testnet contract by the server (see app/page.tsx). */
+export type LandingDemo = {
+  worker: string;
+  score: number;
+  tier: string;
+  bars: { label: string; bps: number }[];
+  payment: {
+    gross: string;
+    repaid: string;
+    emergency: string;
+    net: string;
+    onTime: boolean;
+    txHash: string;
+  };
+};
+
+const bpsToPct = (bps: number) => Math.round(Math.max(0, Math.min(10_000, bps)) / 100);
+
+export function LandingStory({ demo }: { demo: LandingDemo | null }) {
   const [activeAct, setActiveAct] = useState<1 | 2 | 3>(1);
   const act1Ref = useRef<HTMLElement>(null);
   const act2Ref = useRef<HTMLElement>(null);
@@ -213,7 +226,7 @@ export function LandingStory() {
                         Pasaporte crediticio
                       </p>
                       <p className="text-xs font-medium text-bone/45">
-                        Ejemplo ilustrativo · Stellar
+                        {demo ? "Datos reales · Stellar Testnet" : "Stellar Testnet"}
                       </p>
                     </div>
                   </div>
@@ -229,7 +242,7 @@ export function LandingStory() {
                     </p>
                     <p className="dp-tnum mt-1 flex items-baseline gap-2">
                       <span className="text-6xl font-black leading-none tracking-[-0.03em] text-bone sm:text-7xl">
-                        860
+                        {demo ? demo.score : "—"}
                       </span>
                       <span className="text-sm font-semibold text-bone/45">
                         / 1000
@@ -241,25 +254,27 @@ export function LandingStory() {
                     <p className="text-[10px] font-bold uppercase tracking-wider">
                       Nivel
                     </p>
-                    <p className="mt-0.5 text-3xl font-black leading-none">A</p>
+                    <p className="mt-0.5 text-3xl font-black leading-none">
+                      {demo ? demo.tier : "—"}
+                    </p>
                   </div>
                 </div>
 
                 <div className="mt-7 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-bone/10 pt-5 dp-z-14">
-                  {PASSPORT_PREVIEW_BARS.map((bar) => (
+                  {(demo?.bars ?? []).map((bar, i) => (
                     <div key={bar.label}>
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="font-medium text-bone/75">
                           {bar.label}
                         </span>
                         <span className="dp-tnum font-semibold text-bone">
-                          {bar.pct}%
+                          {bpsToPct(bar.bps)}%
                         </span>
                       </div>
                       <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-bone/10">
                         <div
-                          className={`h-full rounded-full ${bar.tone}`}
-                          style={{ width: `${bar.pct}%` }}
+                          className={`h-full rounded-full ${BAR_TONES[i % BAR_TONES.length]}`}
+                          style={{ width: `${bpsToPct(bar.bps)}%` }}
                         />
                       </div>
                     </div>
@@ -268,6 +283,14 @@ export function LandingStory() {
 
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-bone/10 pt-4 text-xs text-bone/65 dp-z-14">
                   <p>{actMeta.note}</p>
+                  {demo && (
+                    <Link
+                      href={`/passport/${demo.worker}`}
+                      className="font-semibold text-coral underline-offset-4 hover:underline"
+                    >
+                      Ver pasaporte real →
+                    </Link>
+                  )}
                 </div>
               </TiltCard>
             </div>
@@ -281,15 +304,16 @@ export function LandingStory() {
                 />
                 <div>
                   <p className="text-xs font-bold text-ink">
-                    Tu sueldo llegó a tiempo
+                    {demo?.payment.onTime === false ? "Tu sueldo llegó" : "Tu sueldo llegó a tiempo"}
                   </p>
                   <p className="text-xs text-ink/60">
-                    Fondo de emergencia +10.00 USDC
+                    Fondo de emergencia +{demo ? demo.payment.emergency : "—"} USDC
                   </p>
                 </div>
               </div>
               <span className="dp-tnum shrink-0 rounded-full bg-bone px-2.5 py-1 text-xs font-bold text-ink">
-                70.00 <span className="font-medium text-ink/50">USDC</span>
+                {demo ? demo.payment.net : "—"}{" "}
+                <span className="font-medium text-ink/50">USDC</span>
               </span>
             </div>
           </div>
@@ -315,7 +339,30 @@ export function LandingStory() {
           olvidadas.
         </p>
 
-        <SplitLayers className="mt-8" />
+        {demo ? (
+          <>
+            <SplitLayers
+              className="mt-8"
+              grossAmount={demo.payment.gross}
+              subtitle="Sueldo real en testnet · 1 sola transacción"
+              layers={[
+                { step: "01", title: "Repago del adelanto", amount: demo.payment.repaid, detail: "Se descuenta solo si pediste uno. Sin intereses.", tone: "ink" },
+                { step: "02", title: "Fondo de emergencia", amount: demo.payment.emergency, detail: "El porcentaje que ella eligió, sobre lo que queda después del repago.", tone: "coral" },
+                { step: "03", title: "Neto a tu cuenta", amount: demo.payment.net, detail: "Llega en la misma transacción.", tone: "bone" },
+              ]}
+            />
+            <a
+              href={`https://stellar.expert/explorer/testnet/tx/${demo.payment.txHash}`}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-3 inline-block text-sm font-semibold text-coral underline-offset-4 hover:underline"
+            >
+              Verificá esta transacción en stellar.expert ↗
+            </a>
+          </>
+        ) : (
+          <SplitLayers className="mt-8" />
+        )}
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           <div className="rounded-2xl border border-mist bg-bone p-5">

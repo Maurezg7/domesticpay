@@ -91,19 +91,8 @@ function buildBars(profile: CreditProfile) {
   const clampBps = (bps: number) =>
     Math.max(0, Math.min(10_000, Number.isFinite(bps) ? Math.round(bps) : 0));
 
-  const avgIncome = BigInt(profile.avg_income);
-  const vaultBalance = BigInt(profile.vault_balance);
-
-  // Visual-only representation of the four components already scored by the
-  // contract. Score and tier are always read from `get_credit_profile`.
-  const tenureBps = Math.floor(
-    (Math.min(profile.total_deposits, 12) * 10_000) / 12,
-  );
-  const savingsBps =
-    avgIncome > 0n
-      ? clampBps(Number((vaultBalance * 10_000n) / avgIncome))
-      : 0;
-
+  // All four components come straight from `get_credit_profile`: the client
+  // never recomputes any part of the score.
   const paymentsWord = profile.total_deposits === 1 ? "pago" : "pagos";
 
   return [
@@ -115,8 +104,8 @@ function buildBars(profile: CreditProfile) {
     },
     {
       label: "Antigüedad",
-      detail: `${profile.total_deposits} de 12 ${paymentsWord}`,
-      bps: clampBps(tenureBps),
+      detail: `${profile.total_deposits} ${profile.total_deposits === 1 ? "pago registrado" : "pagos registrados"}`,
+      bps: clampBps(profile.tenure_bps),
       color: "bg-ink",
     },
     {
@@ -131,7 +120,7 @@ function buildBars(profile: CreditProfile) {
     {
       label: "Ahorro",
       detail: `${stroopsToUsdc(profile.vault_balance)} USDC en tu fondo de emergencia`,
-      bps: savingsBps,
+      bps: clampBps(profile.savings_bps),
       color: "bg-coral/65",
     },
   ];

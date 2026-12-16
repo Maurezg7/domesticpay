@@ -1,5 +1,5 @@
 import { Client, networks, StrKey } from "domesticpay";
-import type { CreditProfile } from "domesticpay";
+import type { CreditProfile, PaymentRecord } from "domesticpay";
 
 // Public, read-only configuration. No secret keys belong here.
 export const NETWORK = process.env.NEXT_PUBLIC_NETWORK ?? "testnet";
@@ -36,5 +36,15 @@ export function isValidStellarAddress(address: string): boolean {
 /** Reads the public credit passport by simulating `get_credit_profile`. */
 export async function getCreditProfile(worker: string): Promise<CreditProfile> {
   const tx = await getReadOnlyClient().get_credit_profile({ worker });
+  return tx.result;
+}
+
+/** Reads one page of a worker's payment history by simulating `get_history`. */
+export async function getPaymentHistory(
+  worker: string,
+  start: number,
+  limit: number,
+): Promise<PaymentRecord[]> {
+  const tx = await getReadOnlyClient().get_history({ worker, start, limit });
   return tx.result;
 }

@@ -21,14 +21,14 @@ const DEFAULT_LAYERS: SplitLayerItem[] = [
   {
     step: "02",
     title: "Fondo de emergencia",
-    amount: "10.00",
+    amount: "8.00",
     detail: "Tu porcentaje elegido queda protegido en tu fondo.",
     tone: "coral",
   },
   {
     step: "03",
     title: "Neto a tu cuenta",
-    amount: "70.00",
+    amount: "72.00",
     detail: "Disponible al instante para ti en la misma transacción.",
     tone: "bone",
   },

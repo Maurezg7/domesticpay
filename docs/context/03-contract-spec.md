@@ -127,6 +127,8 @@ pub struct CreditProfile {
     pub advances_taken: u32,
     pub advances_repaid: u32,
     pub repayment_bps: u32,        // 6_000 (neutro) si advances_taken == 0
+    pub tenure_bps: u32,           // componente T del score (04-credit-model.md)
+    pub savings_bps: u32,          // componente S del score (04-credit-model.md)
     pub vault_balance: i128,
     pub active_employers: u32,
     pub issued_at_ledger: u32,

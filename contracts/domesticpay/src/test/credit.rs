@@ -39,6 +39,9 @@ fn profile_and_limit_match_case_a() {
     assert_eq!(profile.advances_taken, 0);
     assert_eq!(profile.advances_repaid, 0);
     assert_eq!(profile.repayment_bps, 6_000);
+    // Case A of 04-credit-model.md: T = 2 * 10_000 / 12, S = 60 / 300.
+    assert_eq!(profile.tenure_bps, 1_666);
+    assert_eq!(profile.savings_bps, 2_000);
     assert_eq!(profile.vault_balance, 60 * USDC);
     assert_eq!(profile.active_employers, 1);
     assert_eq!(profile.version, 1);

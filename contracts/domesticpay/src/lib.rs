@@ -539,6 +539,8 @@ impl DomesticPay {
             advances_taken: stats.advances_taken,
             advances_repaid: stats.advances_repaid,
             repayment_bps: result.repayment_bps,
+            tenure_bps: result.tenure_bps,
+            savings_bps: result.savings_bps,
             vault_balance,
             active_employers,
             issued_at_ledger: now,
