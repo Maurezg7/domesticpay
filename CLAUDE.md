@@ -90,6 +90,7 @@ cd web && bun install && bun run dev
 | `docs/context/07-demo-script.md` | Al preparar seed de datos y el video. |
 | `docs/context/08-stack-and-versions.md` | Al instalar dependencias o configurar redes. |
 | `docs/context/09-decisions.md` | Decisiones tomadas (ADR) y preguntas abiertas para el humano. |
+| `docs/context/10-design.md` | **Antes de tocar UI.** Dirección visual, marca, dónde va el 3D, UX y límites de peso. |
 
 ## Skills disponibles (`.claude/skills/`)
 
