@@ -1,5 +1,6 @@
 #![no_std]
 
+mod credit;
 mod errors;
 mod events;
 mod storage;
@@ -9,7 +10,7 @@ pub use errors::Error;
 pub use types::*;
 
 use crate::events::{AdvanceRepaid, EmploymentRegistered, RatioUpdated, SalaryDeposited};
-use soroban_sdk::{contract, contractimpl, token, Address, Env, Vec};
+use soroban_sdk::{contract, contractimpl, token, Address, Env, Symbol, Vec};
 
 #[contract]
 pub struct DomesticPay;
@@ -322,6 +323,72 @@ impl DomesticPay {
     pub fn get_payment_count(env: Env, worker: Address) -> u32 {
         storage::extend_instance(&env);
         storage::get_pay_count(&env, &worker)
+    }
+
+    /// Advance limit for one employment relationship (see 04-credit-model.md).
+    pub fn get_credit_limit(env: Env, worker: Address, employer: Address) -> i128 {
+        storage::extend_instance(&env);
+        let employment = storage::get_employment(&env, &employer, &worker);
+        let advance = storage::get_advance(&env, &employer, &worker);
+        credit::advance_limit(employment.as_ref(), advance.as_ref())
+    }
+
+    /// Portable credit passport aggregating every employment relationship of the worker.
+    pub fn get_credit_profile(env: Env, worker: Address) -> CreditProfile {
+        storage::extend_instance(&env);
+        let stats = storage::get_stats(&env, &worker).unwrap_or(WorkerStats {
+            first_ledger: 0,
+            total_deposits: 0,
+            on_time_deposits: 0,
+            total_gross: 0,
+            advances_taken: 0,
+            advances_repaid: 0,
+            total_advanced: 0,
+        });
+        let vault_balance = storage::get_vault(&env, &worker);
+        let result = credit::evaluate(&credit::ScoreInput {
+            total_deposits: stats.total_deposits,
+            on_time_deposits: stats.on_time_deposits,
+            total_gross: stats.total_gross,
+            advances_taken: stats.advances_taken,
+            advances_repaid: stats.advances_repaid,
+            vault_balance,
+        });
+
+        let now = env.ledger().sequence();
+        let tenure_ledgers = if stats.first_ledger == 0 {
+            0
+        } else {
+            now.saturating_sub(stats.first_ledger)
+        };
+        let mut active_employers = 0u32;
+        for employer in storage::get_worker_employers(&env, &worker).iter() {
+            if let Some(emp) = storage::get_employment(&env, &employer, &worker) {
+                if emp.active {
+                    active_employers += 1;
+                }
+            }
+        }
+
+        CreditProfile {
+            worker,
+            score: result.score,
+            tier: Symbol::new(&env, result.tier.as_str()),
+            tenure_ledgers,
+            total_deposits: stats.total_deposits,
+            on_time_deposits: stats.on_time_deposits,
+            punctuality_bps: result.punctuality_bps,
+            total_income: stats.total_gross,
+            avg_income: result.avg_income,
+            advances_taken: stats.advances_taken,
+            advances_repaid: stats.advances_repaid,
+            repayment_bps: result.repayment_bps,
+            vault_balance,
+            active_employers,
+            issued_at_ledger: now,
+            issued_at_timestamp: env.ledger().timestamp(),
+            version: credit::MODEL_VERSION,
+        }
     }
 }
 
