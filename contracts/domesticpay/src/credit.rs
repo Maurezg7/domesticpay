@@ -4,11 +4,11 @@
 use soroban_sdk::Vec;
 
 use crate::types::{
-    Advance, AdvanceStatus, Employment, BPS_DENOM, RECENT_WINDOW, SCORE_FULL_TENURE_PAYMENTS,
+    Advance, AdvanceStatus, Employment, BPS_DENOM, RECENT_WINDOW, SCORE_FULL_TENURE_LEDGERS,
 };
 
 /// Score model version exposed in `CreditProfile` (bump when the formula changes).
-pub const MODEL_VERSION: u32 = 1;
+pub const MODEL_VERSION: u32 = 2;
 
 // Advance limit factors by number of deposits (bps).
 const FACTOR_TWO_DEPOSITS_BPS: u32 = 2_500;
@@ -56,6 +56,7 @@ impl Tier {
 /// Worker aggregates across all employers (pure input for the score).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ScoreInput {
+    pub tenure_ledgers: u32, // ledgers since the first counted payment
     pub total_deposits: u32,
     pub on_time_deposits: u32,
     pub total_gross: i128,
@@ -110,10 +111,10 @@ pub fn punctuality_bps(on_time_deposits: u32, total_deposits: u32) -> u32 {
     (on_time_deposits as u64 * BPS_DENOM as u64 / total_deposits as u64) as u32
 }
 
-/// `min(total_deposits, 12) * 10_000 / 12`.
-pub fn tenure_bps(total_deposits: u32) -> u32 {
-    let counted = total_deposits.min(SCORE_FULL_TENURE_PAYMENTS);
-    counted * BPS_DENOM as u32 / SCORE_FULL_TENURE_PAYMENTS
+/// `min(tenure_ledgers, 180 days) * 10_000 / 180 days`: time cannot be faked by paying faster.
+pub fn tenure_bps(tenure_ledgers: u32) -> u32 {
+    let counted = tenure_ledgers.min(SCORE_FULL_TENURE_LEDGERS) as u64;
+    (counted * BPS_DENOM as u64 / SCORE_FULL_TENURE_LEDGERS as u64) as u32
 }
 
 /// `advances_taken == 0 ? 6_000 : advances_repaid * 10_000 / advances_taken`.
@@ -163,7 +164,7 @@ pub fn advance_limit(employment: Option<&Employment>, advance: Option<&Advance>)
         Some(emp) => emp,
         None => return 0,
     };
-    if !emp.active || emp.deposits < 2 {
+    if !emp.active || !emp.accepted || emp.deposits < 2 {
         return 0;
     }
 
@@ -185,7 +186,7 @@ pub fn advance_limit(employment: Option<&Employment>, advance: Option<&Advance>)
 /// Full score for the worker, aggregating every employment relationship.
 pub fn evaluate(input: &ScoreInput) -> ScoreResult {
     let punctuality = punctuality_bps(input.on_time_deposits, input.total_deposits);
-    let tenure = tenure_bps(input.total_deposits);
+    let tenure = tenure_bps(input.tenure_ledgers);
     let repayment = repayment_bps(input.advances_taken, input.advances_repaid);
     let avg = avg_income(input.total_gross, input.total_deposits);
     let savings = savings_bps(input.vault_balance, avg);
@@ -210,7 +211,7 @@ pub fn evaluate(input: &ScoreInput) -> ScoreResult {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::AdvanceStatus;
+    use crate::types::{AdvanceStatus, DAY_LEDGERS};
     use soroban_sdk::{testutils::Address as _, Address, Env};
 
     /// 1 USDC with 7 decimals.
@@ -241,6 +242,7 @@ mod tests {
             total_paid: recent.iter().sum(),
             recent: recent_vec,
             active,
+            accepted: true,
         }
     }
 
@@ -265,6 +267,8 @@ mod tests {
         vault_balance: i128,
     ) -> ScoreInput {
         ScoreInput {
+            // Table cases assume biweekly pay: tenure = 15 days per payment.
+            tenure_ledgers: total_deposits * 15 * DAY_LEDGERS,
             total_deposits,
             on_time_deposits,
             total_gross,
@@ -425,10 +429,27 @@ mod tests {
     }
 
     #[test]
-    fn tenure_is_capped_at_twelve_payments() {
-        assert_eq!(tenure_bps(12), 10_000);
-        assert_eq!(tenure_bps(50), 10_000);
-        assert_eq!(tenure_bps(6), 5_000);
+    fn tenure_is_time_based_and_capped_at_180_days() {
+        assert_eq!(tenure_bps(180 * DAY_LEDGERS), 10_000);
+        assert_eq!(tenure_bps(u32::MAX), 10_000);
+        assert_eq!(tenure_bps(90 * DAY_LEDGERS), 5_000);
+        assert_eq!(tenure_bps(DAY_LEDGERS), 55);
+    }
+
+    #[test]
+    fn many_payments_in_little_time_do_not_add_tenure() {
+        // 50 punctual payments squeezed into one day: tenure stays near zero.
+        let mut fast = input(50, 50, 50 * SALARY, 0, 0, 0);
+        fast.tenure_ledgers = DAY_LEDGERS;
+        assert_eq!(evaluate(&fast).tenure_bps, 55);
+    }
+
+    #[test]
+    fn pending_offer_has_no_advance_limit() {
+        let env = Env::default();
+        let mut emp = employment(&env, 6, 6, &[SALARY; 3], true);
+        emp.accepted = false;
+        assert_eq!(advance_limit(Some(&emp), None), 0);
     }
 
     #[test]

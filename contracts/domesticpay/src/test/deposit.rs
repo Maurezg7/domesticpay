@@ -1,4 +1,4 @@
-use super::setup;
+use super::{register_accepted, setup};
 use crate::{
     events::{AdvanceRepaid, SalaryDeposited},
     storage, Advance, AdvanceStatus, DataKey, Error, PaymentRecord, MAX_HISTORY_PAGE,
@@ -18,8 +18,7 @@ fn deposit_default_and_custom_ratio_splits_balances_stats_and_event() {
     let employer = Address::generate(&s.env);
     let worker = Address::generate(&s.env);
     s.token_admin.mint(&employer, &500_000_000);
-    s.contract
-        .register_employment(&employer, &worker, &100_000_000, &1_000);
+    register_accepted(&s, &employer, &worker, &100_000_000, &1_000);
 
     // Default ratio (10% = 1_000 bps).
     let rec0 = s.contract.deposit_salary(&employer, &worker, &100_000_000);
@@ -39,6 +38,7 @@ fn deposit_default_and_custom_ratio_splits_balances_stats_and_event() {
             ledger: 100,
             timestamp: 1_700_000_000,
             on_time: true,
+            counted: true,
         }
     );
     assert_eq!(rec0.gross, rec0.repaid + rec0.emergency + rec0.net);
@@ -55,6 +55,7 @@ fn deposit_default_and_custom_ratio_splits_balances_stats_and_event() {
         emergency: 10_000_000,
         net: 90_000_000,
         on_time: true,
+        counted: true,
         index: 0,
     };
     assert_eq!(events, [expected_event.to_xdr(&s.env, &s.contract.address)]);
@@ -78,8 +79,7 @@ fn deposit_ratio_at_min_and_max_bounds_keeps_invariant() {
     let employer = Address::generate(&s.env);
     let worker = Address::generate(&s.env);
     s.token_admin.mint(&employer, &10_000_000);
-    s.contract
-        .register_employment(&employer, &worker, &1_000, &100);
+    register_accepted(&s, &employer, &worker, &1_000, &100);
 
     s.contract.set_emergency_fund_ratio(&worker, &MIN_RATIO_BPS);
     let r_min = s.contract.deposit_salary(&employer, &worker, &10_000);
@@ -102,8 +102,7 @@ fn deposit_extends_persistent_ttl() {
     let employer = Address::generate(&s.env);
     let worker = Address::generate(&s.env);
     s.token_admin.mint(&employer, &1_000);
-    s.contract
-        .register_employment(&employer, &worker, &1_000, &100);
+    register_accepted(&s, &employer, &worker, &1_000, &100);
     s.contract.deposit_salary(&employer, &worker, &1_000);
 
     let ttl = s.env.as_contract(&s.contract.address, || {
@@ -121,8 +120,7 @@ fn deposit_rounding_odd_amounts_emergency_floors_net_absorbs_remainder() {
     let employer = Address::generate(&s.env);
     let worker = Address::generate(&s.env);
     s.token_admin.mint(&employer, &10_000);
-    s.contract
-        .register_employment(&employer, &worker, &100, &100);
+    register_accepted(&s, &employer, &worker, &100, &100);
 
     // 10% of 101 = 10.1 -> emergency = 10, net = 91.
     let r1 = s.contract.deposit_salary(&employer, &worker, &101);
@@ -157,12 +155,9 @@ fn contract_balance_equals_sum_of_worker_vaults() {
     s.token_admin.mint(&emp1, &1_000_000_000);
     s.token_admin.mint(&emp2, &1_000_000_000);
 
-    s.contract
-        .register_employment(&emp1, &worker1, &50_000_000, &100);
-    s.contract
-        .register_employment(&emp2, &worker1, &30_000_000, &100);
-    s.contract
-        .register_employment(&emp1, &worker2, &40_000_000, &100);
+    register_accepted(&s, &emp1, &worker1, &50_000_000, &100);
+    register_accepted(&s, &emp2, &worker1, &30_000_000, &100);
+    register_accepted(&s, &emp1, &worker2, &40_000_000, &100);
     s.contract.set_emergency_fund_ratio(&worker2, &2_000);
 
     s.contract.deposit_salary(&emp1, &worker1, &50_000_003);
@@ -181,8 +176,7 @@ fn deposit_punctuality_with_grace_and_recent_fifo() {
     s.token_admin.mint(&employer, &1_000_000_000);
 
     // period = 100 ledgers; default grace = 20% = 20 ledgers -> on-time up to +120.
-    s.contract
-        .register_employment(&employer, &worker, &10_000_000, &100);
+    register_accepted(&s, &employer, &worker, &10_000_000, &100);
 
     // Payment 1 at ledger 10 (first payment is always on time).
     s.env.ledger().set_sequence_number(10);
@@ -239,8 +233,7 @@ fn deposit_repays_active_advance_without_transferring_repaid() {
     let employer = Address::generate(&s.env);
     let worker = Address::generate(&s.env);
     s.token_admin.mint(&employer, &200_000_000);
-    s.contract
-        .register_employment(&employer, &worker, &100_000_000, &100);
+    register_accepted(&s, &employer, &worker, &100_000_000, &100);
 
     // Seed an active advance of 120M (employer already transferred 120M when approved).
     s.env.as_contract(&s.contract.address, || {
@@ -319,6 +312,7 @@ fn deposit_repays_active_advance_without_transferring_repaid() {
         emergency: 8_000_000,
         net: 72_000_000,
         on_time: true,
+        counted: true,
         index: 1,
     };
     assert_eq!(
@@ -338,8 +332,7 @@ fn history_pagination_bounds_and_max_page_cap() {
     let total_payments = MAX_HISTORY_PAGE + 5;
     s.token_admin
         .mint(&employer, &(total_payments as i128 * 2_000));
-    s.contract
-        .register_employment(&employer, &worker, &1_000, &10);
+    register_accepted(&s, &employer, &worker, &1_000, &10);
 
     assert_eq!(s.contract.get_payment_count(&worker), 0);
     assert!(s.contract.get_history(&worker, &0, &10).is_empty());
@@ -406,8 +399,7 @@ fn deposit_errors_and_getter_auth() {
     );
 
     // Invalid amount (0 and negative).
-    s.contract
-        .register_employment(&employer, &worker, &1_000, &10);
+    register_accepted(&s, &employer, &worker, &1_000, &10);
     assert_eq!(
         s.contract.try_deposit_salary(&employer, &worker, &0),
         Err(Ok(Error::InvalidAmount))

@@ -1,4 +1,4 @@
-use super::setup;
+use super::{register_accepted, setup};
 use crate::{events::EmergencyWithdrawn, Error};
 use soroban_sdk::{
     testutils::{Address as _, Events as _},
@@ -8,8 +8,7 @@ use soroban_sdk::{
 fn seed_vault(s: &super::Setup<'_>, worker: &Address, amount: i128) {
     let employer = Address::generate(&s.env);
     s.token_admin.mint(&employer, &(amount * 10));
-    s.contract
-        .register_employment(&employer, worker, &(amount * 10), &1_000);
+    register_accepted(s, &employer, worker, &(amount * 10), &1_000);
     let record = s.contract.deposit_salary(&employer, worker, &(amount * 10));
     assert_eq!(record.emergency, amount);
 }

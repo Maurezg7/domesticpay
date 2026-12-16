@@ -18,4 +18,7 @@ pub enum Error {
     InsufficientHistory = 11,
     InsufficientVault = 12,
     InvalidConfig = 13,
+    EmploymentNotAccepted = 14, // the worker has not accepted the relationship yet
+    TooManyPendingOffers = 15,
+    NoPendingOffer = 16,
 }

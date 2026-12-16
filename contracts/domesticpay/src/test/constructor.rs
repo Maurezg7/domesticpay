@@ -1,4 +1,4 @@
-use super::setup;
+use super::{setup, setup_default};
 use crate::{storage::TTL_THRESHOLD, Config};
 use soroban_sdk::testutils::storage::Instance as _;
 
@@ -10,7 +10,7 @@ fn constructor_stores_token() {
 
 #[test]
 fn constructor_stores_default_config() {
-    let s = setup();
+    let s = setup_default();
     assert_eq!(
         s.contract.get_config(),
         Config {
@@ -18,6 +18,7 @@ fn constructor_stores_default_config() {
             max_ratio_bps: 3_000,
             default_ratio_bps: 1_000,
             grace_bps: 2_000,
+            min_period_ledgers: 17_280,
         }
     );
 }

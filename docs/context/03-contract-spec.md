@@ -22,7 +22,10 @@ pub const MIN_RATIO_BPS: u32 = 500;         // ahorro forzoso mínimo: 5%
 pub const MAX_RATIO_BPS: u32 = 3_000;       // máximo: 30%
 pub const DEFAULT_GRACE_BPS: u32 = 2_000;   // tolerancia de puntualidad: 20% del período
 pub const RECENT_WINDOW: u32 = 3;           // pagos recientes para promediar
-pub const SCORE_FULL_TENURE_PAYMENTS: u32 = 12;
+pub const DAY_LEDGERS: u32 = 17_280;
+pub const MIN_PERIOD_LEDGERS: u32 = DAY_LEDGERS;        // default de Config.min_period_ledgers
+pub const SCORE_FULL_TENURE_LEDGERS: u32 = 180 * DAY_LEDGERS; // antigüedad completa (modelo v2)
+pub const MAX_PENDING_OFFERS: u32 = 10;
 pub const MAX_HISTORY_PAGE: u32 = 50;
 ```
 Los valores de ratio y gracia viven en `Config` (instance storage) para que el admin pueda ajustarlos; las constantes son los defaults.
@@ -37,7 +40,8 @@ pub enum DataKey {
     Token,                       // instance: Address (USDC SAC)
     Config,                      // instance: Config
     Employment(Address, Address),// persistent: (employer, worker) -> Employment
-    WorkerEmployers(Address),    // persistent: worker -> Vec<Address>
+    WorkerEmployers(Address),    // persistent: worker -> Vec<Address> (relaciones aceptadas)
+    PendingEmployers(Address),   // persistent: worker -> Vec<Address> (ofertas sin responder, máx. 10)
     Stats(Address),              // persistent: worker -> WorkerStats
     Vault(Address),              // persistent: worker -> i128 (saldo del fondo de emergencia)
     Ratio(Address),              // persistent: worker -> u32 (bps)
@@ -53,6 +57,7 @@ pub struct Config {
     pub max_ratio_bps: u32,
     pub default_ratio_bps: u32,
     pub grace_bps: u32,
+    pub min_period_ledgers: u32, // período mínimo que un empleador puede registrar
 }
 
 #[contracttype]
@@ -69,6 +74,7 @@ pub struct Employment {
     pub total_paid: i128,          // suma de gross
     pub recent: Vec<i128>,         // últimos RECENT_WINDOW gross (FIFO)
     pub active: bool,
+    pub accepted: bool, // la trabajadora aceptó; recién entonces se puede pagar y suma al score
 }
 
 #[contracttype]
@@ -110,6 +116,7 @@ pub struct PaymentRecord {
     pub ledger: u32,
     pub timestamp: u64,
     pub on_time: bool,
+    pub counted: bool, // false para pagos extra del mismo período (no suman al historial)
 }
 
 #[contracttype]
@@ -127,7 +134,7 @@ pub struct CreditProfile {
     pub advances_taken: u32,
     pub advances_repaid: u32,
     pub repayment_bps: u32,        // 6_000 (neutro) si advances_taken == 0
-    pub tenure_bps: u32,           // componente T del score (04-credit-model.md)
+    pub tenure_bps: u32,           // componente T del score: tiempo desde el primer pago contado (04-credit-model.md)
     pub savings_bps: u32,          // componente S del score (04-credit-model.md)
     pub vault_balance: i128,
     pub active_employers: u32,
@@ -157,6 +164,9 @@ pub enum Error {
     InsufficientHistory = 11,
     InsufficientVault = 12,
     InvalidConfig = 13,
+    EmploymentNotAccepted = 14,
+    TooManyPendingOffers = 15,
+    NoPendingOffer = 16,
 }
 ```
 
@@ -169,6 +179,8 @@ pub enum Error {
 | `__constructor` | — (se ejecuta en el deploy) |
 | `register_employment` | `employer` |
 | `end_employment` | `employer` |
+| `accept_employment` | `worker` |
+| `decline_employment` | `worker` |
 | `set_emergency_fund_ratio` | `worker` |
 | `deposit_salary` | `employer` |
 | `request_advance` | `worker` |
@@ -189,10 +201,23 @@ Guarda `Admin`, `Token` y `Config` con los defaults. No puede volver a ejecutars
 ```rust
 fn register_employment(env: Env, employer: Address, worker: Address, salary: i128, period_ledgers: u32) -> Result<(), Error>;
 ```
-- `employer != worker` (`SameAddress`), `salary > 0` (`InvalidAmount`), `period_ledgers > 0` (`InvalidPeriod`).
+- `employer != worker` (`SameAddress`), `salary > 0` (`InvalidAmount`), `period_ledgers >= max(1, cfg.min_period_ledgers)` (`InvalidPeriod`).
+- Solo crea una **oferta**: `accepted = false`. El empleador se agrega a `PendingEmployers(worker)` (máx. `MAX_PENDING_OFFERS`, si no `TooManyPendingOffers`).
+  No se puede pagar ni suma al pasaporte hasta que la trabajadora llame `accept_employment`.
 - Si ya existe un Employment **activo** para el par → `EmploymentExists`. Si existe inactivo, se reactiva conservando el historial (actualiza `salary`, `period_ledgers` y `active = true`; mantiene `start_ledger`).
-- Agrega `employer` a `WorkerEmployers(worker)` si no estaba.
+- Al reactivar, `accepted` vuelve a `false`: las condiciones nuevas también requieren aceptación.
 - Evento `EmploymentRegistered`.
+
+```rust
+fn accept_employment(env: Env, worker: Address, employer: Address) -> Result<(), Error>;
+fn decline_employment(env: Env, worker: Address, employer: Address) -> Result<(), Error>;
+fn get_pending_employers(env: Env, worker: Address) -> Vec<Address>;
+```
+- Ambas requieren una oferta activa sin aceptar (`NoPendingOffer`) y la quitan de `PendingEmployers`.
+- `accept`: `accepted = true`, agrega `employer` a `WorkerEmployers(worker)` si no estaba. Evento `EmploymentAccepted`.
+- `decline`: `active = false`. Evento `EmploymentDeclined`.
+- `end_employment` sobre una oferta sin aceptar la retira de `PendingEmployers`.
+- `request_advance` y `approve_advance` también exigen `accepted` (`EmploymentNotAccepted`).
 
 ```rust
 fn end_employment(env: Env, employer: Address, worker: Address) -> Result<(), Error>;
@@ -209,10 +234,12 @@ fn set_emergency_fund_ratio(env: Env, worker: Address, ratio_bps: u32) -> Result
 fn deposit_salary(env: Env, employer: Address, worker: Address, amount: i128) -> Result<PaymentRecord, Error>;
 ```
 Algoritmo **exacto**:
-1. `employer.require_auth()`; `amount > 0`; Employment existe (`EmploymentNotFound`) y activo (`EmploymentInactive`).
+1. `employer.require_auth()`; `amount > 0`; Employment existe (`EmploymentNotFound`), activo (`EmploymentInactive`) y aceptado (`EmploymentNotAccepted`).
 2. `now = env.ledger().sequence()`, `timestamp = env.ledger().timestamp()`.
 3. Puntualidad (aritmética en `u64` para evitar overflow): `on_time = emp.last_deposit_ledger == 0 || now <= emp.last_deposit_ledger + emp.period_ledgers + grace`,
    con `grace = emp.period_ledgers * cfg.grace_bps / 10_000`.
+   Conteo: `counted = emp.last_deposit_ledger == 0 || now + grace >= emp.last_deposit_ledger + emp.period_ledgers`
+   (un solo pago contado por período; se admite pagar hasta `grace` antes).
 4. Repago: si existe `Advance(employer, worker)` con `status == Active`:
    `repaid = min(adv.outstanding, amount)`; `adv.outstanding -= repaid`; si queda en 0 → `status = Repaid`, `stats.advances_repaid += 1`
    y evento `AdvanceRepaid` (con `amount: adv.amount`, el monto total del adelanto). Si no hay adelanto activo: `repaid = 0`.
@@ -223,8 +250,9 @@ Algoritmo **exacto**:
    - si `emergency > 0`: `token.transfer(employer, contract_address, emergency)` y `Vault(worker) += emergency`.
    - si `net > 0`: `token.transfer(employer, worker, net)`.
    - `repaid` **no se transfiere** (net-off: el empleador fondeó el adelanto; ver ADR-002).
-9. Actualizar `Employment` (deposits, on_time_deposits, total_paid, last_deposit_ledger = now, `recent` FIFO de tamaño 3),
-   `WorkerStats` (first_ledger si era 0, totales), `PayCount` y `Pay(worker, idx)`.
+9. `total_paid += amount` siempre. **Solo si `counted`**: `Employment` (deposits, on_time_deposits, last_deposit_ledger = now,
+   `recent` FIFO de tamaño 3) y `WorkerStats` (first_ledger si era 0, total_deposits, on_time_deposits, total_gross).
+   Siempre: `PayCount` y `Pay(worker, idx)` (con `counted`).
 10. Evento `SalaryDeposited`. Devolver el `PaymentRecord`.
 
 **Invariantes que los tests deben verificar:** `gross == repaid + emergency + net`; saldo del contrato == suma de vaults;
@@ -285,7 +313,9 @@ fn upgrade(env: Env, new_wasm_hash: BytesN<32>);                       // admin;
 | Evento | Topics (`#[topic]`) | Data |
 |---|---|---|
 | `EmploymentRegistered` | worker, employer | salary, period_ledgers |
-| `SalaryDeposited` | worker, employer | gross, repaid, emergency, net, on_time, index |
+| `SalaryDeposited` | worker, employer | gross, repaid, emergency, net, on_time, counted, index |
+| `EmploymentAccepted` | worker, employer | — |
+| `EmploymentDeclined` | worker, employer | — |
 | `AdvanceRequested` | worker, employer | amount |
 | `AdvanceApproved` | worker, employer | amount |
 | `AdvanceRepaid` | worker, employer | amount (monto total del adelanto al quedar saldado) |

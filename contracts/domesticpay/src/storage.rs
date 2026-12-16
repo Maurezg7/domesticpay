@@ -76,6 +76,23 @@ pub fn set_worker_employers(env: &Env, worker: &Address, v: &Vec<Address>) {
     persistent_set(env, &DataKey::WorkerEmployers(worker.clone()), v);
 }
 
+pub fn get_pending_employers(env: &Env, worker: &Address) -> Vec<Address> {
+    persistent_get(env, &DataKey::PendingEmployers(worker.clone())).unwrap_or_else(|| Vec::new(env))
+}
+
+pub fn set_pending_employers(env: &Env, worker: &Address, v: &Vec<Address>) {
+    persistent_set(env, &DataKey::PendingEmployers(worker.clone()), v);
+}
+
+/// Removes `employer` from the worker's pending offers (no-op when absent).
+pub fn remove_pending_employer(env: &Env, worker: &Address, employer: &Address) {
+    let mut pending = get_pending_employers(env, worker);
+    if let Some(index) = pending.first_index_of(employer) {
+        pending.remove(index);
+        set_pending_employers(env, worker, &pending);
+    }
+}
+
 pub fn get_stats(env: &Env, worker: &Address) -> Option<WorkerStats> {
     persistent_get(env, &DataKey::Stats(worker.clone()))
 }

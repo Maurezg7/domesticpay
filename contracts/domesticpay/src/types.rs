@@ -7,7 +7,14 @@ pub const MIN_RATIO_BPS: u32 = 500; // forced-savings floor: 5%
 pub const MAX_RATIO_BPS: u32 = 3_000; // ceiling: 30%
 pub const DEFAULT_GRACE_BPS: u32 = 2_000; // punctuality grace: 20% of the period
 pub const RECENT_WINDOW: u32 = 3; // recent payments to average
-pub const SCORE_FULL_TENURE_PAYMENTS: u32 = 12;
+/// Ledgers per day at ~5 s per ledger.
+pub const DAY_LEDGERS: u32 = 17_280;
+/// Default shortest pay period accepted (1 day). Admin-configurable via `Config`.
+pub const MIN_PERIOD_LEDGERS: u32 = DAY_LEDGERS;
+/// Tenure reaches 100% of its score component after ~180 days since the first counted payment.
+pub const SCORE_FULL_TENURE_LEDGERS: u32 = 180 * DAY_LEDGERS;
+/// Employment offers a worker can have waiting for her answer at once.
+pub const MAX_PENDING_OFFERS: u32 = 10;
 pub const MAX_HISTORY_PAGE: u32 = 50;
 
 #[contracttype]
@@ -17,7 +24,8 @@ pub enum DataKey {
     Token,                        // instance: Address (USDC SAC)
     Config,                       // instance: Config
     Employment(Address, Address), // persistent: (employer, worker) -> Employment
-    WorkerEmployers(Address),     // persistent: worker -> Vec<Address>
+    WorkerEmployers(Address),     // persistent: worker -> Vec<Address> (accepted relationships)
+    PendingEmployers(Address),    // persistent: worker -> Vec<Address> (offers awaiting acceptance)
     Stats(Address),               // persistent: worker -> WorkerStats
     Vault(Address),               // persistent: worker -> i128 (emergency fund balance)
     Ratio(Address),               // persistent: worker -> u32 (bps)
@@ -33,6 +41,7 @@ pub struct Config {
     pub max_ratio_bps: u32,
     pub default_ratio_bps: u32,
     pub grace_bps: u32,
+    pub min_period_ledgers: u32, // shortest pay period an employer may register
 }
 
 #[contracttype]
@@ -47,8 +56,9 @@ pub struct Employment {
     pub deposits: u32,
     pub on_time_deposits: u32,
     pub total_paid: i128,  // sum of gross
-    pub recent: Vec<i128>, // last RECENT_WINDOW gross amounts (FIFO)
+    pub recent: Vec<i128>, // last RECENT_WINDOW counted gross amounts (FIFO)
     pub active: bool,
+    pub accepted: bool, // the worker accepted the relationship; only then can it be paid
 }
 
 #[contracttype]
@@ -96,6 +106,7 @@ pub struct PaymentRecord {
     pub ledger: u32,
     pub timestamp: u64,
     pub on_time: bool,
+    pub counted: bool, // false for extra payments inside the same pay period (not scored)
 }
 
 #[contracttype]
@@ -113,7 +124,7 @@ pub struct CreditProfile {
     pub advances_taken: u32,
     pub advances_repaid: u32,
     pub repayment_bps: u32,
-    pub tenure_bps: u32,  // score component: payments counted toward full tenure
+    pub tenure_bps: u32,  // score component: time since the first counted payment
     pub savings_bps: u32, // score component: emergency vault vs average income
     pub vault_balance: i128,
     pub active_employers: u32,

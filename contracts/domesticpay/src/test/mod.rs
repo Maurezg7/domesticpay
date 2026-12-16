@@ -23,8 +23,31 @@ pub struct Setup<'a> {
     pub token_admin: StellarAssetClient<'a>,
 }
 
-/// Env with mocked auths, a test USDC (SAC) and a deployed DomesticPay.
+/// Like `setup_default`, with the minimum pay period lowered to 1 ledger so tests can
+/// use short periods (the constructor default is one day).
 pub fn setup<'a>() -> Setup<'a> {
+    let s = setup_default();
+    let mut config = s.contract.get_config();
+    config.min_period_ledgers = 1;
+    s.contract.set_config(&config);
+    s
+}
+
+/// Registers the relationship and has the worker accept it, so it can be paid.
+pub fn register_accepted(
+    s: &Setup,
+    employer: &Address,
+    worker: &Address,
+    salary: &i128,
+    period_ledgers: &u32,
+) {
+    s.contract
+        .register_employment(employer, worker, salary, period_ledgers);
+    s.contract.accept_employment(worker, employer);
+}
+
+/// Env with mocked auths, a test USDC (SAC) and a deployed DomesticPay (constructor config).
+pub fn setup_default<'a>() -> Setup<'a> {
     let env = Env::default();
     env.mock_all_auths();
     let admin = Address::generate(&env);

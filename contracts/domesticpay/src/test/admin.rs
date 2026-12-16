@@ -25,6 +25,7 @@ fn set_config_updates_config_and_requires_admin_auth() {
         max_ratio_bps: 5_000,
         default_ratio_bps: 1_500,
         grace_bps: 1_000,
+        min_period_ledgers: 1,
     };
 
     s.contract.set_config(&config);
@@ -45,6 +46,7 @@ fn set_config_validates_bounds() {
             max_ratio_bps: 3_000,
             default_ratio_bps: 1_000,
             grace_bps: 2_000,
+            min_period_ledgers: 1,
         },
         // default > max
         Config {
@@ -52,6 +54,7 @@ fn set_config_validates_bounds() {
             max_ratio_bps: 3_000,
             default_ratio_bps: 4_000,
             grace_bps: 2_000,
+            min_period_ledgers: 1,
         },
         // max > 10_000
         Config {
@@ -59,6 +62,15 @@ fn set_config_validates_bounds() {
             max_ratio_bps: 10_001,
             default_ratio_bps: 1_000,
             grace_bps: 2_000,
+            min_period_ledgers: 1,
+        },
+        // min period 0
+        Config {
+            min_ratio_bps: 500,
+            max_ratio_bps: 3_000,
+            default_ratio_bps: 1_000,
+            grace_bps: 2_000,
+            min_period_ledgers: 0,
         },
         // grace > 10_000
         Config {
@@ -66,6 +78,7 @@ fn set_config_validates_bounds() {
             max_ratio_bps: 3_000,
             default_ratio_bps: 1_000,
             grace_bps: 10_001,
+            min_period_ledgers: 1,
         },
     ];
 
@@ -82,6 +95,7 @@ fn set_config_validates_bounds() {
         max_ratio_bps: 10_000,
         default_ratio_bps: 10_000,
         grace_bps: 10_000,
+        min_period_ledgers: 1,
     };
     s.contract.set_config(&boundary);
     assert_eq!(s.contract.get_config(), boundary);
@@ -96,6 +110,7 @@ fn non_admin_cannot_call_set_config() {
         max_ratio_bps: 3_000,
         default_ratio_bps: 1_000,
         grace_bps: 2_000,
+        min_period_ledgers: 1,
     };
 
     s.env.mock_auths(&[MockAuth {
@@ -116,6 +131,7 @@ fn non_admin_cannot_call_set_config() {
             max_ratio_bps: 3_000,
             default_ratio_bps: 1_000,
             grace_bps: 2_000,
+            min_period_ledgers: 1,
         }
     );
 }

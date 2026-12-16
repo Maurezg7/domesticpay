@@ -4,7 +4,8 @@
 # Usage: ./scripts/smoke-test.sh
 # Creates two throwaway identities (employer, worker), gives both a USDC trustline,
 # buys testnet USDC for the employer on the testnet DEX (the Circle faucet no longer
-# lists Stellar), registers the employment and deposits one salary.
+# lists Stellar), registers the employment, has the worker accept it and deposits one salary.
+# PERIOD_LEDGERS (optional) sets the pay period; it defaults to the contract's minimum.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -26,6 +27,9 @@ done
 EMPLOYER="$(stellar keys address "$EMPLOYER_ID")"
 WORKER="$(stellar keys address "$WORKER_ID")"
 
+TOKEN="$(stellar contract invoke --id domesticpay --source "$EMPLOYER_ID" "${NET[@]}" -- token | tr -d '"')"
+BALANCE="$(stellar contract invoke --id "$TOKEN" --source "$EMPLOYER_ID" "${NET[@]}" -- balance --id "$EMPLOYER" | tr -d '"')"
+if [ "$BALANCE" -lt "$SALARY" ]; then
 echo "Buying $SALARY stroops of USDC for the employer on the testnet DEX..."
 stellar tx new path-payment-strict-receive \
   --source "$EMPLOYER_ID" \
@@ -35,6 +39,7 @@ stellar tx new path-payment-strict-receive \
   --dest-asset "$USDC_ASSET" \
   --dest-amount "$SALARY" \
   "${NET[@]}"
+fi
 
 invoke() {
   local source="$1"
@@ -46,9 +51,18 @@ invoke() {
 EXISTING="$(stellar contract invoke --id domesticpay --source "$EMPLOYER_ID" "${NET[@]}" -- \
   get_employment --employer "$EMPLOYER" --worker "$WORKER")"
 if [ "$EXISTING" = "null" ]; then
-  echo "Registering employment..."
+  PERIOD="${PERIOD_LEDGERS:-$(stellar contract invoke --id domesticpay --source "$EMPLOYER_ID" "${NET[@]}" -- get_config |
+    python3 -c "import json,sys; print(json.load(sys.stdin)['min_period_ledgers'])")}"
+  echo "Registering employment (period: $PERIOD ledgers)..."
   invoke "$EMPLOYER_ID" register_employment \
-    --employer "$EMPLOYER" --worker "$WORKER" --salary "$SALARY" --period_ledgers 17280
+    --employer "$EMPLOYER" --worker "$WORKER" --salary "$SALARY" --period_ledgers "$PERIOD"
+fi
+
+PENDING="$(stellar contract invoke --id domesticpay --source "$WORKER_ID" "${NET[@]}" -- \
+  get_pending_employers --worker "$WORKER")"
+if [[ "$PENDING" == *"$EMPLOYER"* ]]; then
+  echo "Worker accepts the employment..."
+  invoke "$WORKER_ID" accept_employment --worker "$WORKER" --employer "$EMPLOYER"
 fi
 
 echo "Depositing salary..."

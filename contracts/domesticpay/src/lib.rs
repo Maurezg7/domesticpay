@@ -10,8 +10,8 @@ pub use errors::Error;
 pub use types::*;
 
 use crate::events::{
-    AdvanceApproved, AdvanceRepaid, AdvanceRequested, EmergencyWithdrawn, EmploymentRegistered,
-    RatioUpdated, SalaryDeposited,
+    AdvanceApproved, AdvanceRepaid, AdvanceRequested, EmergencyWithdrawn, EmploymentAccepted,
+    EmploymentDeclined, EmploymentRegistered, RatioUpdated, SalaryDeposited,
 };
 use soroban_sdk::{
     contract, contractimpl, token, Address, BytesN, ContractExecutable, Env, Symbol, Vec,
@@ -33,6 +33,7 @@ impl DomesticPay {
                 max_ratio_bps: MAX_RATIO_BPS,
                 default_ratio_bps: DEFAULT_RATIO_BPS,
                 grace_bps: DEFAULT_GRACE_BPS,
+                min_period_ledgers: MIN_PERIOD_LEDGERS,
             },
         );
         storage::extend_instance(&env);
@@ -65,7 +66,8 @@ impl DomesticPay {
         if salary <= 0 {
             return Err(Error::InvalidAmount);
         }
-        if period_ledgers == 0 {
+        let cfg = storage::get_config(&env).ok_or(Error::InvalidConfig)?;
+        if period_ledgers == 0 || period_ledgers < cfg.min_period_ledgers {
             return Err(Error::InvalidPeriod);
         }
 
@@ -77,6 +79,8 @@ impl DomesticPay {
                 existing.salary = salary;
                 existing.period_ledgers = period_ledgers;
                 existing.active = true;
+                // New terms: the worker has to accept them again.
+                existing.accepted = false;
                 existing
             }
             None => Employment {
@@ -91,16 +95,21 @@ impl DomesticPay {
                 total_paid: 0,
                 recent: Vec::new(&env),
                 active: true,
+                accepted: false,
             },
         };
 
-        storage::set_employment(&env, &employer, &worker, &employment);
-
-        let mut employers = storage::get_worker_employers(&env, &worker);
-        if !employers.contains(&employer) {
-            employers.push_back(employer.clone());
-            storage::set_worker_employers(&env, &worker, &employers);
+        // The offer waits for the worker: a stranger cannot attach history to her passport.
+        let mut pending = storage::get_pending_employers(&env, &worker);
+        if !pending.contains(&employer) {
+            if pending.len() >= MAX_PENDING_OFFERS {
+                return Err(Error::TooManyPendingOffers);
+            }
+            pending.push_back(employer.clone());
+            storage::set_pending_employers(&env, &worker, &pending);
         }
+
+        storage::set_employment(&env, &employer, &worker, &employment);
 
         EmploymentRegistered {
             worker,
@@ -127,10 +136,53 @@ impl DomesticPay {
             }
         }
 
+        if !employment.accepted {
+            storage::remove_pending_employer(&env, &worker, &employer);
+        }
         employment.active = false;
         storage::set_employment(&env, &employer, &worker, &employment);
 
         Ok(())
+    }
+
+    /// The worker accepts a pending employment offer; only then can it be paid and scored.
+    pub fn accept_employment(env: Env, worker: Address, employer: Address) -> Result<(), Error> {
+        storage::extend_instance(&env);
+        worker.require_auth();
+
+        let mut employment = pending_offer(&env, &employer, &worker)?;
+        employment.accepted = true;
+        storage::set_employment(&env, &employer, &worker, &employment);
+        storage::remove_pending_employer(&env, &worker, &employer);
+
+        let mut employers = storage::get_worker_employers(&env, &worker);
+        if !employers.contains(&employer) {
+            employers.push_back(employer.clone());
+            storage::set_worker_employers(&env, &worker, &employers);
+        }
+
+        EmploymentAccepted { worker, employer }.publish(&env);
+        Ok(())
+    }
+
+    /// The worker declines a pending employment offer.
+    pub fn decline_employment(env: Env, worker: Address, employer: Address) -> Result<(), Error> {
+        storage::extend_instance(&env);
+        worker.require_auth();
+
+        let mut employment = pending_offer(&env, &employer, &worker)?;
+        employment.active = false;
+        storage::set_employment(&env, &employer, &worker, &employment);
+        storage::remove_pending_employer(&env, &worker, &employer);
+
+        EmploymentDeclined { worker, employer }.publish(&env);
+        Ok(())
+    }
+
+    /// Employers whose offers wait for the worker's answer.
+    pub fn get_pending_employers(env: Env, worker: Address) -> Vec<Address> {
+        storage::extend_instance(&env);
+        storage::get_pending_employers(&env, &worker)
     }
 
     /// Updates the worker's emergency fund savings ratio (in bps) within configured bounds.
@@ -191,15 +243,21 @@ impl DomesticPay {
         if !emp.active {
             return Err(Error::EmploymentInactive);
         }
+        if !emp.accepted {
+            return Err(Error::EmploymentNotAccepted);
+        }
 
         let now = env.ledger().sequence();
         let timestamp = env.ledger().timestamp();
 
         let cfg = storage::get_config(&env).ok_or(Error::InvalidConfig)?;
         let grace = (emp.period_ledgers as u64) * (cfg.grace_bps as u64) / (BPS_DENOM as u64);
-        let on_time = emp.last_deposit_ledger == 0
-            || (now as u64)
-                <= (emp.last_deposit_ledger as u64) + (emp.period_ledgers as u64) + grace;
+        let next_due = (emp.last_deposit_ledger as u64) + (emp.period_ledgers as u64);
+        let first = emp.last_deposit_ledger == 0;
+        let on_time = first || (now as u64) <= next_due + grace;
+        // At most one scored payment per period: extra payments still move money but
+        // do not add history, so the score cannot be inflated by paying many times.
+        let counted = first || (now as u64) + grace >= next_due;
 
         let mut stats = storage::get_stats(&env, &worker).unwrap_or_else(empty_stats);
 
@@ -245,26 +303,28 @@ impl DomesticPay {
             token_client.transfer(&employer, &worker, &net);
         }
 
-        emp.deposits += 1;
-        if on_time {
-            emp.on_time_deposits += 1;
-        }
         emp.total_paid += amount;
-        emp.last_deposit_ledger = now;
-        if emp.recent.len() >= RECENT_WINDOW {
-            emp.recent.pop_front();
-        }
-        emp.recent.push_back(amount);
-        storage::set_employment(&env, &employer, &worker, &emp);
+        if counted {
+            emp.deposits += 1;
+            if on_time {
+                emp.on_time_deposits += 1;
+            }
+            emp.last_deposit_ledger = now;
+            if emp.recent.len() >= RECENT_WINDOW {
+                emp.recent.pop_front();
+            }
+            emp.recent.push_back(amount);
 
-        if stats.first_ledger == 0 {
-            stats.first_ledger = now;
+            if stats.first_ledger == 0 {
+                stats.first_ledger = now;
+            }
+            stats.total_deposits += 1;
+            if on_time {
+                stats.on_time_deposits += 1;
+            }
+            stats.total_gross += amount;
         }
-        stats.total_deposits += 1;
-        if on_time {
-            stats.on_time_deposits += 1;
-        }
-        stats.total_gross += amount;
+        storage::set_employment(&env, &employer, &worker, &emp);
         storage::set_stats(&env, &worker, &stats);
 
         let idx = storage::get_pay_count(&env, &worker);
@@ -277,6 +337,7 @@ impl DomesticPay {
             ledger: now,
             timestamp,
             on_time,
+            counted,
         };
         storage::set_payment(&env, &worker, idx, &record);
         storage::set_pay_count(&env, &worker, idx + 1);
@@ -289,6 +350,7 @@ impl DomesticPay {
             emergency,
             net,
             on_time,
+            counted,
             index: idx,
         }
         .publish(&env);
@@ -314,6 +376,9 @@ impl DomesticPay {
             storage::get_employment(&env, &employer, &worker).ok_or(Error::EmploymentNotFound)?;
         if !emp.active {
             return Err(Error::EmploymentInactive);
+        }
+        if !emp.accepted {
+            return Err(Error::EmploymentNotAccepted);
         }
 
         let existing = storage::get_advance(&env, &employer, &worker);
@@ -375,6 +440,9 @@ impl DomesticPay {
             storage::get_employment(&env, &employer, &worker).ok_or(Error::EmploymentNotFound)?;
         if !emp.active {
             return Err(Error::EmploymentInactive);
+        }
+        if !emp.accepted {
+            return Err(Error::EmploymentNotAccepted);
         }
         ensure_limit_for(&emp, Some(&adv), adv.amount)?;
 
@@ -462,6 +530,7 @@ impl DomesticPay {
             || config.default_ratio_bps > config.max_ratio_bps
             || config.max_ratio_bps > BPS_DENOM as u32
             || config.grace_bps > BPS_DENOM as u32
+            || config.min_period_ledgers == 0
         {
             return Err(Error::InvalidConfig);
         }
@@ -502,7 +571,14 @@ impl DomesticPay {
         storage::extend_instance(&env);
         let stats = storage::get_stats(&env, &worker).unwrap_or_else(empty_stats);
         let vault_balance = storage::get_vault(&env, &worker);
+        let now = env.ledger().sequence();
+        let tenure_ledgers = if stats.first_ledger == 0 {
+            0
+        } else {
+            now.saturating_sub(stats.first_ledger)
+        };
         let result = credit::evaluate(&credit::ScoreInput {
+            tenure_ledgers,
             total_deposits: stats.total_deposits,
             on_time_deposits: stats.on_time_deposits,
             total_gross: stats.total_gross,
@@ -511,16 +587,10 @@ impl DomesticPay {
             vault_balance,
         });
 
-        let now = env.ledger().sequence();
-        let tenure_ledgers = if stats.first_ledger == 0 {
-            0
-        } else {
-            now.saturating_sub(stats.first_ledger)
-        };
         let mut active_employers = 0u32;
         for employer in storage::get_worker_employers(&env, &worker).iter() {
             if let Some(emp) = storage::get_employment(&env, &employer, &worker) {
-                if emp.active {
+                if emp.active && emp.accepted {
                     active_employers += 1;
                 }
             }
@@ -560,6 +630,15 @@ fn empty_stats() -> WorkerStats {
         advances_repaid: 0,
         total_advanced: 0,
     }
+}
+
+/// The (employer, worker) relationship when it is an offer still waiting for the worker.
+fn pending_offer(env: &Env, employer: &Address, worker: &Address) -> Result<Employment, Error> {
+    let employment = storage::get_employment(env, employer, worker).ok_or(Error::NoPendingOffer)?;
+    if !employment.active || employment.accepted {
+        return Err(Error::NoPendingOffer);
+    }
+    Ok(employment)
 }
 
 fn resolve_pending_advance(

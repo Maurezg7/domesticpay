@@ -1,4 +1,4 @@
-use super::{setup, Setup};
+use super::{register_accepted, setup, Setup};
 use crate::{
     events::{AdvanceApproved, AdvanceRepaid, AdvanceRequested, SalaryDeposited},
     storage, Advance, AdvanceStatus, Error,
@@ -28,8 +28,7 @@ fn advance_full_lifecycle_partial_then_full_repayment() {
     let worker = Address::generate(&s.env);
     s.token_admin.mint(&employer, &(2_000 * USDC));
 
-    s.contract
-        .register_employment(&employer, &worker, &SALARY, &PERIOD);
+    register_accepted(&s, &employer, &worker, &SALARY, &PERIOD);
     // 3 on-time deposits of 300 USDC -> 40% limit = 120 USDC.
     seed_deposits(&s, &employer, &worker, 3, 100);
     assert_eq!(s.contract.get_credit_limit(&worker, &employer), 120 * USDC);
@@ -169,6 +168,7 @@ fn advance_full_lifecycle_partial_then_full_repayment() {
                 emergency: 26 * USDC,
                 net: 234 * USDC,
                 on_time: true,
+                counted: true,
                 index: 4,
             }
             .to_xdr(&s.env, &s.contract.address),
@@ -191,8 +191,7 @@ fn deposit_equal_to_active_advance_fully_repays_without_transfers() {
     let employer = Address::generate(&s.env);
     let worker = Address::generate(&s.env);
     s.token_admin.mint(&employer, &(3_000 * USDC));
-    s.contract
-        .register_employment(&employer, &worker, &SALARY, &PERIOD);
+    register_accepted(&s, &employer, &worker, &SALARY, &PERIOD);
     // 6 on-time deposits -> 50% limit = 150 USDC.
     seed_deposits(&s, &employer, &worker, 6, 100);
     assert_eq!(s.contract.get_credit_limit(&worker, &employer), 150 * USDC);
@@ -226,8 +225,7 @@ fn cancel_advance_transitions_and_allows_new_request() {
     let employer = Address::generate(&s.env);
     let worker = Address::generate(&s.env);
     s.token_admin.mint(&employer, &(1_000 * USDC));
-    s.contract
-        .register_employment(&employer, &worker, &SALARY, &PERIOD);
+    register_accepted(&s, &employer, &worker, &SALARY, &PERIOD);
     seed_deposits(&s, &employer, &worker, 2, 100);
 
     s.contract.request_advance(&worker, &employer, &(50 * USDC));
@@ -260,8 +258,7 @@ fn reject_advance_transitions_and_allows_new_request() {
     let employer = Address::generate(&s.env);
     let worker = Address::generate(&s.env);
     s.token_admin.mint(&employer, &(1_000 * USDC));
-    s.contract
-        .register_employment(&employer, &worker, &SALARY, &PERIOD);
+    register_accepted(&s, &employer, &worker, &SALARY, &PERIOD);
     seed_deposits(&s, &employer, &worker, 2, 100);
 
     s.contract.request_advance(&worker, &employer, &(50 * USDC));
@@ -293,8 +290,7 @@ fn no_pending_advance_when_missing_or_active() {
     let employer = Address::generate(&s.env);
     let worker = Address::generate(&s.env);
     s.token_admin.mint(&employer, &(1_000 * USDC));
-    s.contract
-        .register_employment(&employer, &worker, &SALARY, &PERIOD);
+    register_accepted(&s, &employer, &worker, &SALARY, &PERIOD);
     seed_deposits(&s, &employer, &worker, 2, 100);
 
     // None in storage -> NoPendingAdvance.
@@ -334,8 +330,7 @@ fn approve_revalidates_credit_limit_when_punctuality_drops() {
     let employer = Address::generate(&s.env);
     let worker = Address::generate(&s.env);
     s.token_admin.mint(&employer, &(2_000 * USDC));
-    s.contract
-        .register_employment(&employer, &worker, &SALARY, &PERIOD);
+    register_accepted(&s, &employer, &worker, &SALARY, &PERIOD);
 
     // 3 on-time deposits at ledgers 100, 200, 300 -> 40% limit = 120 USDC.
     seed_deposits(&s, &employer, &worker, 3, 100);
@@ -382,8 +377,7 @@ fn request_advance_validations_and_open_advance_guard() {
     );
 
     // 0 or 1 deposit -> limit == 0 -> InsufficientHistory.
-    s.contract
-        .register_employment(&employer, &worker, &SALARY, &PERIOD);
+    register_accepted(&s, &employer, &worker, &SALARY, &PERIOD);
     assert_eq!(
         s.contract.try_request_advance(&worker, &employer, &USDC),
         Err(Ok(Error::InsufficientHistory))

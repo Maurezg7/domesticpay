@@ -26,6 +26,7 @@ pub struct SalaryDeposited {
     pub emergency: i128,
     pub net: i128,
     pub on_time: bool,
+    pub counted: bool,
     pub index: u32,
 }
 
@@ -74,4 +75,22 @@ pub struct RatioUpdated {
     #[topic]
     pub worker: Address,
     pub ratio_bps: u32,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EmploymentAccepted {
+    #[topic]
+    pub worker: Address,
+    #[topic]
+    pub employer: Address,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EmploymentDeclined {
+    #[topic]
+    pub worker: Address,
+    #[topic]
+    pub employer: Address,
 }

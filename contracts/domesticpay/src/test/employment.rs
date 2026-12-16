@@ -1,8 +1,8 @@
-use super::setup;
+use super::{register_accepted, setup, setup_default};
 use crate::{
-    events::{EmploymentRegistered, RatioUpdated},
-    storage, Advance, AdvanceStatus, Employment, Error, DEFAULT_RATIO_BPS, MAX_RATIO_BPS,
-    MIN_RATIO_BPS,
+    events::{EmploymentAccepted, EmploymentDeclined, EmploymentRegistered, RatioUpdated},
+    storage, Advance, AdvanceStatus, Employment, Error, DEFAULT_RATIO_BPS, MAX_PENDING_OFFERS,
+    MAX_RATIO_BPS, MIN_PERIOD_LEDGERS, MIN_RATIO_BPS,
 };
 use soroban_sdk::{
     testutils::{Address as _, Events as _, Ledger as _},
@@ -10,7 +10,7 @@ use soroban_sdk::{
 };
 
 #[test]
-fn register_employment_creates_record_adds_employer_and_emits_event() {
+fn register_employment_creates_pending_offer_and_emits_event() {
     let s = setup();
     s.env.ledger().set_sequence_number(42);
     let employer = Address::generate(&s.env);
@@ -42,11 +42,14 @@ fn register_employment_creates_record_adds_employer_and_emits_event() {
             total_paid: 0,
             recent: vec![&s.env],
             active: true,
+            accepted: false,
         }
     );
 
+    // Only an offer: it is not part of the worker's relationships until she accepts.
+    assert!(s.contract.get_employers(&worker).is_empty());
     assert_eq!(
-        s.contract.get_employers(&worker),
+        s.contract.get_pending_employers(&worker),
         vec![&s.env, employer.clone()]
     );
 
@@ -66,17 +69,20 @@ fn register_employment_multiple_employers_no_duplicates_on_reactivate() {
     let employer2 = Address::generate(&s.env);
     let worker = Address::generate(&s.env);
 
-    s.contract
-        .register_employment(&employer1, &worker, &80_000_000, &24);
-    s.contract
-        .register_employment(&employer2, &worker, &40_000_000, &24);
+    register_accepted(&s, &employer1, &worker, &80_000_000, &24);
+    register_accepted(&s, &employer2, &worker, &40_000_000, &24);
 
     s.contract.end_employment(&employer1, &worker);
     s.contract
         .register_employment(&employer1, &worker, &90_000_000, &48);
 
     let employers = s.contract.get_employers(&worker);
-    assert_eq!(employers, vec![&s.env, employer1, employer2]);
+    assert_eq!(employers, vec![&s.env, employer1.clone(), employer2]);
+    // New terms wait for the worker again.
+    assert_eq!(
+        s.contract.get_pending_employers(&worker),
+        vec![&s.env, employer1]
+    );
 }
 
 #[test]
@@ -101,6 +107,7 @@ fn register_employment_reactivation_preserves_history() {
         total_paid: 160_000_000,
         recent: vec![&s.env, 80_000_000, 80_000_000],
         active: true,
+        accepted: true,
     };
     s.env.as_contract(&s.contract.address, || {
         storage::set_employment(&s.env, &employer, &worker, &seeded);
@@ -133,6 +140,7 @@ fn register_employment_reactivation_preserves_history() {
             total_paid: 160_000_000,
             recent: vec![&s.env, 80_000_000, 80_000_000],
             active: true,
+            accepted: false,
         }
     );
 }
@@ -301,4 +309,155 @@ fn getters_require_no_auth() {
     let _ = s.contract.get_employers(&worker);
     let _ = s.contract.get_ratio(&worker);
     assert!(s.env.auths().is_empty());
+}
+
+#[test]
+fn accept_employment_requires_worker_auth_and_enables_payment() {
+    let s = setup();
+    let employer = Address::generate(&s.env);
+    let worker = Address::generate(&s.env);
+    s.token_admin.mint(&employer, &100_000_000);
+    s.contract
+        .register_employment(&employer, &worker, &10_000_000, &24);
+
+    assert_eq!(
+        s.contract
+            .try_deposit_salary(&employer, &worker, &10_000_000),
+        Err(Ok(Error::EmploymentNotAccepted))
+    );
+    assert_eq!(
+        s.contract
+            .try_request_advance(&worker, &employer, &1_000_000),
+        Err(Ok(Error::EmploymentNotAccepted))
+    );
+
+    s.contract.accept_employment(&worker, &employer);
+    let events = s.env.events().all().filter_by_contract(&s.contract.address);
+    let auths = s.env.auths();
+    assert_eq!(auths.len(), 1);
+    assert_eq!(auths[0].0, worker);
+    let expected = EmploymentAccepted {
+        worker: worker.clone(),
+        employer: employer.clone(),
+    };
+    assert_eq!(events, [expected.to_xdr(&s.env, &s.contract.address)]);
+
+    assert!(
+        s.contract
+            .get_employment(&employer, &worker)
+            .unwrap()
+            .accepted
+    );
+    assert!(s.contract.get_pending_employers(&worker).is_empty());
+    assert_eq!(
+        s.contract.get_employers(&worker),
+        vec![&s.env, employer.clone()]
+    );
+    s.contract.deposit_salary(&employer, &worker, &10_000_000);
+
+    // Accepting twice is not possible.
+    assert_eq!(
+        s.contract.try_accept_employment(&worker, &employer),
+        Err(Ok(Error::NoPendingOffer))
+    );
+}
+
+#[test]
+fn decline_employment_closes_offer() {
+    let s = setup();
+    let employer = Address::generate(&s.env);
+    let worker = Address::generate(&s.env);
+
+    assert_eq!(
+        s.contract.try_decline_employment(&worker, &employer),
+        Err(Ok(Error::NoPendingOffer))
+    );
+
+    s.contract
+        .register_employment(&employer, &worker, &10_000_000, &24);
+    s.contract.decline_employment(&worker, &employer);
+    let events = s.env.events().all().filter_by_contract(&s.contract.address);
+    assert_eq!(s.env.auths()[0].0, worker);
+    let expected = EmploymentDeclined {
+        worker: worker.clone(),
+        employer: employer.clone(),
+    };
+    assert_eq!(events, [expected.to_xdr(&s.env, &s.contract.address)]);
+
+    let emp = s.contract.get_employment(&employer, &worker).unwrap();
+    assert!(!emp.active && !emp.accepted);
+    assert!(s.contract.get_pending_employers(&worker).is_empty());
+    assert!(s.contract.get_employers(&worker).is_empty());
+    assert_eq!(
+        s.contract.try_accept_employment(&worker, &employer),
+        Err(Ok(Error::NoPendingOffer))
+    );
+}
+
+#[test]
+fn employer_can_withdraw_a_pending_offer() {
+    let s = setup();
+    let employer = Address::generate(&s.env);
+    let worker = Address::generate(&s.env);
+    s.contract
+        .register_employment(&employer, &worker, &10_000_000, &24);
+    s.contract.end_employment(&employer, &worker);
+    assert!(s.contract.get_pending_employers(&worker).is_empty());
+    assert_eq!(
+        s.contract.try_accept_employment(&worker, &employer),
+        Err(Ok(Error::NoPendingOffer))
+    );
+}
+
+#[test]
+fn pending_offers_are_capped() {
+    let s = setup();
+    let worker = Address::generate(&s.env);
+    for _ in 0..MAX_PENDING_OFFERS {
+        let employer = Address::generate(&s.env);
+        s.contract
+            .register_employment(&employer, &worker, &10_000_000, &24);
+    }
+    let one_more = Address::generate(&s.env);
+    assert_eq!(
+        s.contract
+            .try_register_employment(&one_more, &worker, &10_000_000, &24),
+        Err(Ok(Error::TooManyPendingOffers))
+    );
+
+    // Declining one frees a slot.
+    let first = s.contract.get_pending_employers(&worker).get(0).unwrap();
+    s.contract.decline_employment(&worker, &first);
+    s.contract
+        .register_employment(&one_more, &worker, &10_000_000, &24);
+}
+
+#[test]
+fn stranger_offers_do_not_touch_the_passport() {
+    let s = setup();
+    let worker = Address::generate(&s.env);
+    let stranger = Address::generate(&s.env);
+    s.contract.register_employment(&stranger, &worker, &1, &24);
+
+    let profile = s.contract.get_credit_profile(&worker);
+    assert_eq!(profile.total_deposits, 0);
+    assert_eq!(profile.active_employers, 0);
+}
+
+#[test]
+fn default_config_rejects_periods_shorter_than_a_day() {
+    let s = setup_default();
+    let employer = Address::generate(&s.env);
+    let worker = Address::generate(&s.env);
+    assert_eq!(
+        s.contract.try_register_employment(
+            &employer,
+            &worker,
+            &10_000_000,
+            &(MIN_PERIOD_LEDGERS - 1)
+        ),
+        Err(Ok(Error::InvalidPeriod))
+    );
+    s.contract
+        .register_employment(&employer, &worker, &10_000_000, &MIN_PERIOD_LEDGERS);
 }
