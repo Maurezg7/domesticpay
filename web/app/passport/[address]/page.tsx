@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import type { CreditProfile } from "domesticpay";
+import { AnimeReveal } from "@/components/anime";
 import { CopyButton } from "@/components/copy-button";
+import { CountUp } from "@/components/kinetic-text";
 import { TiltCard } from "@/components/tilt-card";
 import {
   CONTRACT_ID,
@@ -20,45 +22,48 @@ type PageProps = {
   params: Promise<{ address: string }>;
 };
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
   const { address } = await params;
   return {
     title: `Pasaporte crediticio · ${address.slice(0, 6)}…${address.slice(-4)} — DomesticPay`,
   };
 }
 
-const TIER_INFO: Record<string, { label: string; hint: string; badge: string }> =
-  {
-    A: {
-      label: "Nivel A",
-      hint: "Historial excelente",
-      badge: "border-coral/50 bg-coral text-ink",
-    },
-    B: {
-      label: "Nivel B",
-      hint: "Muy buen historial",
-      badge: "border-bone/30 bg-bone text-ink",
-    },
-    C: {
-      label: "Nivel C",
-      hint: "Historial en camino",
-      badge: "border-coral/40 bg-coral/20 text-bone",
-    },
-    D: {
-      label: "Nivel D",
-      hint: "Historial inicial",
-      badge: "border-bone/25 bg-bone/10 text-bone",
-    },
-    NEW: {
-      label: "Nuevo",
-      hint: "Aún sin historial suficiente",
-      badge: "border-bone/25 bg-ink-soft text-bone",
-    },
-  };
+const TIER_INFO: Record<
+  string,
+  { label: string; hint: string; badge: string }
+> = {
+  A: {
+    label: "Nivel A",
+    hint: "Historial excelente",
+    badge: "border-coral/50 bg-coral text-ink",
+  },
+  B: {
+    label: "Nivel B",
+    hint: "Muy buen historial",
+    badge: "border-bone/30 bg-bone text-ink",
+  },
+  C: {
+    label: "Nivel C",
+    hint: "Historial en camino",
+    badge: "border-coral/40 bg-coral/20 text-bone",
+  },
+  D: {
+    label: "Nivel D",
+    hint: "Historial inicial",
+    badge: "border-bone/25 bg-bone/10 text-bone",
+  },
+  NEW: {
+    label: "Nuevo",
+    hint: "Aún sin historial suficiente",
+    badge: "border-bone/25 bg-ink-soft text-bone",
+  },
+};
 
 type LoadResult =
-  | { ok: true; profile: CreditProfile }
-  | { ok: false; error: string };
+  { ok: true; profile: CreditProfile } | { ok: false; error: string };
 
 async function loadProfile(address: string): Promise<LoadResult> {
   if (!isValidStellarAddress(address)) {
@@ -254,7 +259,7 @@ export default async function PassportPage({ params }: PageProps) {
                   </p>
                   <p className="dp-tnum mt-2 flex items-baseline gap-2.5">
                     <span className="text-7xl font-black leading-none tracking-[-0.03em] text-bone drop-shadow-[0_8px_20px_rgba(0,0,0,0.35)] sm:text-8xl print:text-ink print:drop-shadow-none">
-                      {profile.score}
+                      <CountUp value={profile.score} />
                     </span>
                     <span className="text-lg font-semibold text-bone/45 print:text-ink/50">
                       / 1000
@@ -302,7 +307,10 @@ export default async function PassportPage({ params }: PageProps) {
               <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-ink/60">
                 Tus cuatro pilares
               </h2>
-              <div className="mt-6 grid gap-x-8 gap-y-6 sm:grid-cols-2">
+              <AnimeReveal
+                mode="bars"
+                className="mt-6 grid gap-x-8 gap-y-6 sm:grid-cols-2"
+              >
                 {bars.map((bar) => {
                   const percent = bpsToPercent(bar.bps);
                   return (
@@ -324,7 +332,8 @@ export default async function PassportPage({ params }: PageProps) {
                         aria-valuenow={Math.round(percent)}
                       >
                         <div
-                          className={`h-full rounded-full transition-[width] duration-500 ${bar.color}`}
+                          data-anime=""
+                          className={`h-full origin-left rounded-full ${bar.color}`}
                           style={{ width: `${percent}%` }}
                         />
                       </div>
@@ -332,7 +341,7 @@ export default async function PassportPage({ params }: PageProps) {
                     </div>
                   );
                 })}
-              </div>
+              </AnimeReveal>
             </section>
 
             <section
@@ -413,9 +422,9 @@ export default async function PassportPage({ params }: PageProps) {
             <p className="mt-3 text-sm leading-relaxed text-ink/70">
               Este pasaporte se lee directamente del contrato público de
               DomesticPay en Stellar{" "}
-              {NETWORK === "testnet" ? "Testnet" : NETWORK}. No necesitas iniciar
-              sesión ni conectar ninguna cuenta. El score y el nivel los calcula
-              el contrato; esta página solo los muestra.
+              {NETWORK === "testnet" ? "Testnet" : NETWORK}. No necesitas
+              iniciar sesión ni conectar ninguna cuenta. El score y el nivel los
+              calcula el contrato; esta página solo los muestra.
             </p>
 
             <div className="mt-5 space-y-4 text-sm">

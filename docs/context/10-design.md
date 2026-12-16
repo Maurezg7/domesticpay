@@ -34,12 +34,25 @@ Las cards CSS se quedan para el resto de la web; la landing tiene una escena ins
 
 **Blender** (`~/.local/opt/blender-4.5.17-linux-x64/blender`, script de referencia `brand/render_mark.py`): para el póster de fallback, la imagen OG y los estados vacíos, renderizados con la misma luz y paleta que la escena.
 
+## Tipografía cinética y anime.js (16/12/2026, pedido del humano)
+
+- **CSS primero** (`web/components/kinetic-text.tsx` + `globals.css`): titular del hero que sube palabra por palabra (`rise`),
+  títulos de actos que pasan de finos y tenues a peso completo con el scroll (`scrub`, scroll-driven animations; cada palabra
+  reserva el ancho de su peso final para que las líneas no se reacomoden), "Cada pago es un ladrillo." con letras que caen
+  como ladrillos (`drop`), banda final de texto gigante que se desliza con el scroll (`KineticMarquee`), etiquetas de botón
+  que ruedan al pasar el puntero (`RollLabel`) y score que cuenta desde 0 (`CountUp`, `@property`).
+- **anime.js 5** (`web/components/anime.tsx`), cargado bajo demanda y solo en el navegador, donde CSS no alcanza:
+  montos USDC con decimales que cuentan (`AnimatedAmount`), entradas escalonadas y barras con resorte (`AnimeReveal`) y la
+  celebración cuando crece el fondo de emergencia (`FundTile`: una gota coral cae y la tarjeta late). El último cuadro
+  siempre muestra el valor exacto del contrato.
+- Todo el texto sigue siendo HTML. Con `prefers-reduced-motion` o sin soporte de scroll timelines, se ve estático.
+
 ## Principios
 
 1. **Dignidad antes que "cripto".** Nada de neones, gradientes arcoíris ni jerga. Se tiene que sentir como una app bancaria premium, pero cálida.
 2. **El 3D cuenta algo.** Cada efecto 3D representa algo del producto (el pasaporte es una credencial física, el sueldo se divide en capas). Nunca decoración gratuita.
 3. **Liviano.** 3D con **CSS** (`perspective`, `transform-style: preserve-3d`, `rotateX/Y`, `translateZ`) y un poco de JS para seguir el puntero.
-   **Prohibido fuera de la escena insignia de la landing (ver v2)**: Three.js, react-three-fiber, Spline, Lottie y librerías de animación pesadas. Si hace falta orquestar animaciones, `motion` (ex Framer Motion) solo con `LazyMotion` + `domAnimation`.
+   **Prohibido fuera de la escena insignia de la landing (ver v2)**: Three.js, react-three-fiber, Spline, Lottie y librerías de animación pesadas. Para orquestar animaciones se usa **anime.js** (decisión del humano, ver "Tipografía cinética y anime.js"), con imports puntuales y carga diferida.
    Meta: First Load JS de cada ruta < 150 KB; Lighthouse Performance ≥ 90 en mobile.
 4. **Mobile-first en `/worker`.** En celular, el 3D se reduce a efectos al tocar y al scrollear (sin tilt por puntero) y nunca bloquea una acción.
 5. **Accesible.** Contraste AA, foco visible, botones ≥ 44 px, `aria-live` en confirmaciones.

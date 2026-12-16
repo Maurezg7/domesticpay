@@ -4,8 +4,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Advance, PaymentRecord } from "domesticpay";
+import { AnimatedAmount, AnimeReveal, FundTile } from "@/components/anime";
 import { CopyButton } from "@/components/copy-button";
-import { actionErrorMessage, shortAddress, txExplorerUrl, type TxStep } from "@/lib/tx";
+import { CountUp } from "@/components/kinetic-text";
+import {
+  actionErrorMessage,
+  shortAddress,
+  txExplorerUrl,
+  type TxStep,
+} from "@/lib/tx";
 import { formatBps, stroopsToUsdc, usdcToStroops } from "@/lib/format";
 import { connectWallet, disconnectWallet, restoreWallet } from "@/lib/wallet";
 import {
@@ -39,7 +46,8 @@ const DARK_BUTTON =
   "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 text-sm font-bold text-bone transition hover:bg-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral disabled:cursor-not-allowed disabled:opacity-50";
 const GHOST_BUTTON =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-ink/20 bg-white px-4 text-sm font-semibold text-ink transition hover:border-coral hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral disabled:cursor-not-allowed disabled:opacity-50";
-const CARD = "rounded-3xl border border-mist bg-white p-5 dp-shadow-layered sm:p-6";
+const CARD =
+  "rounded-3xl border border-mist bg-white p-5 dp-shadow-layered sm:p-6";
 const SECTION_TITLE = "text-lg font-extrabold tracking-tight text-ink";
 
 function formatDate(record: PaymentRecord): string {
@@ -52,27 +60,51 @@ function formatDate(record: PaymentRecord): string {
   });
 }
 
-function Amount({ stroops, className = "" }: { stroops: bigint; className?: string }) {
+function Amount({
+  stroops,
+  className = "",
+}: {
+  stroops: bigint;
+  className?: string;
+}) {
   return (
     <span className={`dp-tnum ${className}`}>
-      {stroopsToUsdc(stroops)} <span className="text-[0.6em] font-medium opacity-60">USDC</span>
+      {stroopsToUsdc(stroops)}{" "}
+      <span className="text-[0.6em] font-medium opacity-60">USDC</span>
     </span>
   );
 }
 
-function ActionFeedback({ state, kind }: { state: ActionState | null; kind: ActionKind }) {
+function ActionFeedback({
+  state,
+  kind,
+}: {
+  state: ActionState | null;
+  kind: ActionKind;
+}) {
   if (!state || state.kind !== kind) return null;
   if (state.phase === "busy") {
     return (
-      <p role="status" aria-live="polite" className="mt-3 flex items-center gap-2 text-sm font-semibold text-ink/70">
-        <span aria-hidden="true" className="h-2.5 w-2.5 animate-pulse rounded-full bg-coral" />
+      <p
+        role="status"
+        aria-live="polite"
+        className="mt-3 flex items-center gap-2 text-sm font-semibold text-ink/70"
+      >
+        <span
+          aria-hidden="true"
+          className="h-2.5 w-2.5 animate-pulse rounded-full bg-coral"
+        />
         {STEP_LABEL[state.step]}
       </p>
     );
   }
   if (state.phase === "done") {
     return (
-      <div role="status" aria-live="polite" className="mt-3 rounded-2xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-ink">
+      <div
+        role="status"
+        aria-live="polite"
+        className="mt-3 rounded-2xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-ink"
+      >
         <p className="font-bold">✓ {state.title}</p>
         {state.hash && (
           <a
@@ -88,7 +120,10 @@ function ActionFeedback({ state, kind }: { state: ActionState | null; kind: Acti
     );
   }
   return (
-    <p role="alert" className="mt-3 rounded-2xl border border-coral/40 bg-coral/10 px-4 py-3 text-sm text-ink">
+    <p
+      role="alert"
+      className="mt-3 rounded-2xl border border-coral/40 bg-coral/10 px-4 py-3 text-sm text-ink"
+    >
       {state.message}
     </p>
   );
@@ -137,7 +172,8 @@ export function WorkerApp() {
   useEffect(() => {
     if (!address) return;
     const id = window.setInterval(() => {
-      if (document.visibilityState === "visible" && !busyRef.current) void load(address);
+      if (document.visibilityState === "visible" && !busyRef.current)
+        void load(address);
     }, REFRESH_MS);
     return () => window.clearInterval(id);
   }, [address, load]);
@@ -163,11 +199,17 @@ export function WorkerApp() {
     setAction(null);
   };
 
-  const run = async (kind: ActionKind, title: string, fn: (onStep: (s: TxStep) => void) => Promise<{ hash: string }>) => {
+  const run = async (
+    kind: ActionKind,
+    title: string,
+    fn: (onStep: (s: TxStep) => void) => Promise<{ hash: string }>,
+  ) => {
     if (!address) return;
     setAction({ kind, phase: "busy", step: "preparing" });
     try {
-      const { hash } = await fn((step) => setAction({ kind, phase: "busy", step }));
+      const { hash } = await fn((step) =>
+        setAction({ kind, phase: "busy", step }),
+      );
       setAction({ kind, phase: "done", title, hash });
       await load(address);
     } catch (error) {
@@ -177,7 +219,10 @@ export function WorkerApp() {
 
   if (restoring) {
     return (
-      <main className="mx-auto w-full max-w-md flex-1 px-5 py-10" aria-busy="true">
+      <main
+        className="mx-auto w-full max-w-md flex-1 px-5 py-10"
+        aria-busy="true"
+      >
         <div className="h-48 animate-pulse rounded-3xl bg-mist/70" />
         <div className="mt-4 h-28 animate-pulse rounded-3xl bg-mist/50" />
       </main>
@@ -200,17 +245,26 @@ export function WorkerApp() {
             Tu sueldo, tu ahorro y tu historial.
           </h1>
           <p className="mt-3 text-base leading-relaxed text-ink/70">
-            Mira lo que cobraste, cuida tu fondo de emergencia y pide un adelanto
-            sin intereses cuando lo necesites.
+            Mira lo que cobraste, cuida tu fondo de emergencia y pide un
+            adelanto sin intereses cuando lo necesites.
           </p>
-          <button type="button" onClick={onConnect} disabled={connecting} className={`${BIG_BUTTON} mt-7`}>
+          <button
+            type="button"
+            onClick={onConnect}
+            disabled={connecting}
+            className={`${BIG_BUTTON} mt-7`}
+          >
             {connecting ? "Conectando…" : "Entrar con mi billetera"}
           </button>
           <p className="mt-3 text-xs text-ink/55">
-            Usa Freighter en la red de prueba (testnet). Pronto podrás entrar con tu huella.
+            Usa Freighter en la red de prueba (testnet). Pronto podrás entrar
+            con tu huella.
           </p>
           {connectError && (
-            <p role="alert" className="mt-4 rounded-2xl border border-coral/40 bg-coral/10 px-4 py-3 text-sm text-ink">
+            <p
+              role="alert"
+              className="mt-4 rounded-2xl border border-coral/40 bg-coral/10 px-4 py-3 text-sm text-ink"
+            >
               {connectError}
             </p>
           )}
@@ -223,17 +277,29 @@ export function WorkerApp() {
     <main className="mx-auto w-full max-w-md flex-1 px-5 pb-16 pt-6">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-semibold text-ink/60">
-          Hola 👋 <span className="dp-tnum text-ink">{shortAddress(address)}</span>
+          Hola 👋{" "}
+          <span className="dp-tnum text-ink">{shortAddress(address)}</span>
         </p>
-        <button type="button" onClick={onDisconnect} className="text-sm font-semibold text-ink/60 underline-offset-4 hover:text-coral hover:underline">
+        <button
+          type="button"
+          onClick={onDisconnect}
+          className="text-sm font-semibold text-ink/60 underline-offset-4 hover:text-coral hover:underline"
+        >
           Salir
         </button>
       </div>
 
       {loadError && !overview && (
-        <div role="alert" className="mt-4 rounded-2xl border border-coral/40 bg-coral/10 px-4 py-3 text-sm text-ink">
+        <div
+          role="alert"
+          className="mt-4 rounded-2xl border border-coral/40 bg-coral/10 px-4 py-3 text-sm text-ink"
+        >
           {loadError}{" "}
-          <button type="button" className="font-bold underline" onClick={() => void load(address)}>
+          <button
+            type="button"
+            className="font-bold underline"
+            onClick={() => void load(address)}
+          >
             Reintentar
           </button>
         </div>
@@ -260,12 +326,16 @@ export function WorkerApp() {
               busy={busy}
               action={action}
               onRequest={(employer, amount) =>
-                run("advance", "Pedido enviado. Tu empleador/a tiene que aprobarlo.", (s) =>
-                  requestAdvance(address, employer, amount, s),
+                run(
+                  "advance",
+                  "Pedido enviado. Tu empleador/a tiene que aprobarlo.",
+                  (s) => requestAdvance(address, employer, amount, s),
                 )
               }
               onCancel={(employer) =>
-                run("cancel", "Cancelaste el pedido de adelanto.", (s) => cancelAdvance(address, employer, s))
+                run("cancel", "Cancelaste el pedido de adelanto.", (s) =>
+                  cancelAdvance(address, employer, s),
+                )
               }
             />
           )}
@@ -274,13 +344,17 @@ export function WorkerApp() {
             busy={busy}
             action={action}
             onRatio={(bps) =>
-              run("ratio", `Desde tu próximo sueldo se guarda el ${formatBps(bps)}.`, (s) =>
-                setEmergencyRatio(address, bps, s),
+              run(
+                "ratio",
+                `Desde tu próximo sueldo se guarda el ${formatBps(bps)}.`,
+                (s) => setEmergencyRatio(address, bps, s),
               )
             }
             onWithdraw={(amount) =>
-              run("withdraw", `Retiraste ${stroopsToUsdc(amount)} USDC a tu billetera.`, (s) =>
-                withdrawEmergency(address, amount, s),
+              run(
+                "withdraw",
+                `Retiraste ${stroopsToUsdc(amount)} USDC a tu billetera.`,
+                (s) => withdrawEmergency(address, amount, s),
               )
             }
           />
@@ -292,7 +366,13 @@ export function WorkerApp() {
   );
 }
 
-function ScoreCard({ overview, address }: { overview: WorkerOverview; address: string }) {
+function ScoreCard({
+  overview,
+  address,
+}: {
+  overview: WorkerOverview;
+  address: string;
+}) {
   const { profile } = overview;
   const isNew = profile.tier === "NEW";
   return (
@@ -301,19 +381,30 @@ function ScoreCard({ overview, address }: { overview: WorkerOverview; address: s
       className="overflow-hidden rounded-3xl bg-gradient-to-br from-ink-soft via-ink to-[#091220] p-6 text-bone dp-shadow-card-ink"
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-bone/60">Tu score</p>
-        <Link href={`/passport/${address}`} className="text-xs font-semibold text-coral underline-offset-4 hover:underline">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-bone/60">
+          Tu score
+        </p>
+        <Link
+          href={`/passport/${address}`}
+          className="text-xs font-semibold text-coral underline-offset-4 hover:underline"
+        >
           Ver mi pasaporte →
         </Link>
       </div>
       <div className="mt-2 flex items-end justify-between gap-4">
         <p className="dp-tnum flex items-baseline gap-2">
-          <span className="text-6xl font-black leading-none tracking-[-0.03em]">{isNew ? "—" : profile.score}</span>
+          <span className="text-6xl font-black leading-none tracking-[-0.03em]">
+            {isNew ? "—" : <CountUp value={profile.score} />}
+          </span>
           <span className="text-sm font-semibold text-bone/45">/ 1000</span>
         </p>
         <div className="rounded-2xl bg-coral px-4 py-2.5 text-center text-ink">
-          <p className="text-[10px] font-bold uppercase tracking-wider">Nivel</p>
-          <p className="text-2xl font-black leading-none">{isNew ? "Nueva" : profile.tier}</p>
+          <p className="text-[10px] font-bold uppercase tracking-wider">
+            Nivel
+          </p>
+          <p className="text-2xl font-black leading-none">
+            {isNew ? "Nueva" : profile.tier}
+          </p>
         </div>
       </div>
       <p className="mt-4 text-sm text-bone/70">
@@ -325,19 +416,37 @@ function ScoreCard({ overview, address }: { overview: WorkerOverview; address: s
   );
 }
 
+function LiveAmount({ stroops }: { stroops: bigint }) {
+  return (
+    <span className="mt-1 block text-2xl font-extrabold text-ink">
+      <AnimatedAmount stroops={stroops} />{" "}
+      <span className="text-[0.6em] font-medium opacity-60">USDC</span>
+    </span>
+  );
+}
+
 function Balances({ overview }: { overview: WorkerOverview }) {
   return (
     <section aria-label="Tus saldos" className="grid grid-cols-2 gap-3">
       <div className="rounded-3xl border border-mist bg-white p-4">
         <p className="text-xs font-semibold text-ink/60">Disponible</p>
-        <Amount stroops={overview.wallet} className="mt-1 block text-2xl font-extrabold text-ink" />
+        <LiveAmount stroops={overview.wallet} />
         <p className="mt-1 text-[11px] text-ink/50">En tu billetera</p>
       </div>
-      <div className="rounded-3xl border border-coral/30 bg-coral/10 p-4">
-        <p className="text-xs font-semibold text-ink/70">Fondo de emergencia</p>
-        <Amount stroops={overview.vault} className="mt-1 block text-2xl font-extrabold text-ink" />
-        <p className="mt-1 text-[11px] text-ink/60">Guardas el {formatBps(overview.ratioBps)} de cada sueldo</p>
-      </div>
+      <FundTile
+        className="rounded-3xl border border-coral/30 bg-coral/10 p-4"
+        stroops={overview.vault}
+        title={
+          <p className="text-xs font-semibold text-ink/70">
+            Fondo de emergencia
+          </p>
+        }
+        footer={
+          <p className="mt-1 text-[11px] text-ink/60">
+            Guardas el {formatBps(overview.ratioBps)} de cada sueldo
+          </p>
+        }
+      />
     </section>
   );
 }
@@ -362,11 +471,24 @@ function PayCode({ address }: { address: string }) {
       <h2 id="paycode-title" className={SECTION_TITLE}>
         Mi código para cobrar
       </h2>
-      <p className="mt-1 text-sm text-ink/65">Pásaselo a tu empleador/a para que te registre y te pague.</p>
-      <p className="dp-tnum mt-3 break-all rounded-2xl bg-bone px-4 py-3 font-mono text-[13px] leading-relaxed text-ink">{address}</p>
+      <p className="mt-1 text-sm text-ink/65">
+        Pásaselo a tu empleador/a para que te registre y te pague.
+      </p>
+      <p className="dp-tnum mt-3 break-all rounded-2xl bg-bone px-4 py-3 font-mono text-[13px] leading-relaxed text-ink">
+        {address}
+      </p>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <CopyButton value={address} label="Copiar código" className={GHOST_BUTTON} />
-        <button type="button" onClick={toggleQr} className={GHOST_BUTTON} aria-expanded={open}>
+        <CopyButton
+          value={address}
+          label="Copiar código"
+          className={GHOST_BUTTON}
+        />
+        <button
+          type="button"
+          onClick={toggleQr}
+          className={GHOST_BUTTON}
+          aria-expanded={open}
+        >
           {open ? "Ocultar QR" : "Mostrar QR"}
         </button>
       </div>
@@ -385,10 +507,18 @@ function PayCode({ address }: { address: string }) {
 function EmptyState() {
   return (
     <section className={`${CARD} text-center`}>
-      <Image src="/brand/mark.svg" alt="" width={56} height={40} className="mx-auto" unoptimized />
+      <Image
+        src="/brand/mark.svg"
+        alt=""
+        width={56}
+        height={40}
+        className="mx-auto"
+        unoptimized
+      />
       <h2 className={`${SECTION_TITLE} mt-3`}>Todavía no tienes pagos</h2>
       <p className="mt-2 text-sm leading-relaxed text-ink/65">
-        Pídele a tu empleador/a que te registre con tu código para cobrar. Con tu primer sueldo empieza tu historial.
+        Pídele a tu empleador/a que te registre con tu código para cobrar. Con
+        tu primer sueldo empieza tu historial.
       </p>
     </section>
   );
@@ -422,7 +552,9 @@ function AdvanceSection({
     return (
       <section className={CARD}>
         <h2 className={SECTION_TITLE}>Pedir adelanto</h2>
-        <p className="mt-2 text-sm text-ink/65">No tienes relaciones laborales activas en este momento.</p>
+        <p className="mt-2 text-sm text-ink/65">
+          No tienes relaciones laborales activas en este momento.
+        </p>
       </section>
     );
   }
@@ -437,7 +569,9 @@ function AdvanceSection({
       <h2 id="advance-title" className={SECTION_TITLE}>
         Pedir adelanto
       </h2>
-      <p className="mt-1 text-sm text-ink/65">Se descuenta solo de tu próximo sueldo. Sin intereses.</p>
+      <p className="mt-1 text-sm text-ink/65">
+        Se descuenta solo de tu próximo sueldo. Sin intereses.
+      </p>
 
       {active.length > 1 && (
         <label className="mt-4 block text-sm font-semibold text-ink">
@@ -464,8 +598,15 @@ function AdvanceSection({
           <p className="text-sm font-bold text-ink">
             Pediste <Amount stroops={BigInt(link.advance.amount)} />
           </p>
-          <p className="mt-1 text-sm text-ink/70">Tu empleador/a tiene que aprobarlo.</p>
-          <button type="button" disabled={busy} onClick={() => onCancel(link.employer)} className={`${GHOST_BUTTON} mt-3 w-full`}>
+          <p className="mt-1 text-sm text-ink/70">
+            Tu empleador/a tiene que aprobarlo.
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onCancel(link.employer)}
+            className={`${GHOST_BUTTON} mt-3 w-full`}
+          >
             Cancelar pedido
           </button>
         </div>
@@ -474,21 +615,28 @@ function AdvanceSection({
       {status === "active" && link.advance && (
         <div className="mt-4 rounded-2xl border border-success/30 bg-success/10 p-4">
           <p className="text-sm font-bold text-ink">
-            Te queda por devolver <Amount stroops={BigInt(link.advance.outstanding)} />
+            Te queda por devolver{" "}
+            <Amount stroops={BigInt(link.advance.outstanding)} />
           </p>
-          <p className="mt-1 text-sm text-ink/70">Se descuenta solo cuando llegue tu próximo sueldo.</p>
+          <p className="mt-1 text-sm text-ink/70">
+            Se descuenta solo cuando llegue tu próximo sueldo.
+          </p>
         </div>
       )}
 
       {status === "none" &&
         (maxCents <= 0 ? (
           <p className="mt-4 rounded-2xl bg-bone p-4 text-sm text-ink/70">
-            Todavía no puedes pedir un adelanto con este empleador/a. Se habilita a medida que recibes sueldos.
+            Todavía no puedes pedir un adelanto con este empleador/a. Se
+            habilita a medida que recibes sueldos.
           </p>
         ) : (
           <div className="mt-5">
             <div className="flex items-baseline justify-between">
-              <Amount stroops={amount} className="text-4xl font-black text-ink" />
+              <Amount
+                stroops={amount}
+                className="text-4xl font-black text-ink"
+              />
               <span className="text-xs text-ink/55">
                 Máximo <Amount stroops={link.creditLimit} />
               </span>
@@ -510,7 +658,9 @@ function AdvanceSection({
               onClick={() => onRequest(link.employer, amount)}
               className={`${BIG_BUTTON} mt-5`}
             >
-              {value > 0 ? `Pedir ${stroopsToUsdc(amount)} USDC` : "Elige un monto"}
+              {value > 0
+                ? `Pedir ${stroopsToUsdc(amount)} USDC`
+                : "Elige un monto"}
             </button>
           </div>
         ))}
@@ -561,13 +711,17 @@ function SavingsSection({
         Mi ahorro
       </h2>
       <p className="mt-1 text-sm text-ink/65">
-        Elige qué parte de cada sueldo va a tu fondo de emergencia (después de descontar un adelanto, si tienes).
+        Elige qué parte de cada sueldo va a tu fondo de emergencia (después de
+        descontar un adelanto, si tienes).
       </p>
 
       <div className="mt-5 flex items-baseline justify-between">
-        <span className="dp-tnum text-4xl font-black text-ink">{formatBps(ratio)}</span>
+        <span className="dp-tnum text-4xl font-black text-ink">
+          {formatBps(ratio)}
+        </span>
         <span className="text-xs text-ink/55">
-          Entre {formatBps(config.min_ratio_bps)} y {formatBps(config.max_ratio_bps)}
+          Entre {formatBps(config.min_ratio_bps)} y{" "}
+          {formatBps(config.max_ratio_bps)}
         </span>
       </div>
       <input
@@ -581,15 +735,25 @@ function SavingsSection({
         aria-valuetext={formatBps(ratio)}
         className="mt-4 h-3 w-full cursor-pointer accent-coral"
       />
-      <button type="button" disabled={busy || ratio === ratioBps} onClick={() => onRatio(ratio)} className={`${DARK_BUTTON} mt-4`}>
-        {ratio === ratioBps ? "Este es tu porcentaje actual" : `Guardar ${formatBps(ratio)}`}
+      <button
+        type="button"
+        disabled={busy || ratio === ratioBps}
+        onClick={() => onRatio(ratio)}
+        className={`${DARK_BUTTON} mt-4`}
+      >
+        {ratio === ratioBps
+          ? "Este es tu porcentaje actual"
+          : `Guardar ${formatBps(ratio)}`}
       </button>
       <ActionFeedback state={action} kind="ratio" />
 
       <div className="mt-6 border-t border-mist pt-5">
-        <p className="text-sm font-bold text-ink">Retirar para una emergencia</p>
+        <p className="text-sm font-bold text-ink">
+          Retirar para una emergencia
+        </p>
         <p className="mt-1 text-sm text-ink/65">
-          Tienes <Amount stroops={vault} className="font-bold text-ink" /> guardados. Es tu dinero: lo puedes usar cuando lo necesites.
+          Tienes <Amount stroops={vault} className="font-bold text-ink" />{" "}
+          guardados. Es tu dinero: lo puedes usar cuando lo necesites.
         </p>
         <div className="mt-3 flex gap-2">
           <label className="sr-only" htmlFor="withdraw-amount">
@@ -631,42 +795,63 @@ function PaymentsSection({ history }: { history: PaymentRecord[] }) {
         Mis pagos
       </h2>
       {history.length === 0 ? (
-        <p className="mt-2 text-sm text-ink/65">Aquí vas a ver cada sueldo que recibas.</p>
+        <p className="mt-2 text-sm text-ink/65">
+          Aquí vas a ver cada sueldo que recibas.
+        </p>
       ) : (
-        <ol className="mt-4 space-y-3">
-          {history.map((record) => (
-            <li key={`${record.ledger}-${record.employer}`} className="rounded-2xl border border-mist p-4">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-semibold text-ink/70">{formatDate(record)}</p>
-                <span
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                    record.on_time ? "bg-success/15 text-success" : "bg-warning/15 text-warning"
-                  }`}
-                >
-                  {record.on_time ? "A tiempo" : "Tarde"}
-                </span>
-              </div>
-              <p className="mt-1">
-                <Amount stroops={BigInt(record.net)} className="text-2xl font-extrabold text-ink" />
-                <span className="ml-2 text-xs text-ink/55">recibiste</span>
-              </p>
-              <dl className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
-                <div>
-                  <dt className="text-ink/55">Sueldo</dt>
-                  <dd className="dp-tnum font-bold text-ink">{stroopsToUsdc(BigInt(record.gross))}</dd>
+        <AnimeReveal>
+          <ol className="mt-4 space-y-3">
+            {history.map((record) => (
+              <li
+                key={`${record.ledger}-${record.employer}`}
+                data-anime=""
+                className="rounded-2xl border border-mist p-4"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-semibold text-ink/70">
+                    {formatDate(record)}
+                  </p>
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                      record.on_time
+                        ? "bg-success/15 text-success"
+                        : "bg-warning/15 text-warning"
+                    }`}
+                  >
+                    {record.on_time ? "A tiempo" : "Tarde"}
+                  </span>
                 </div>
-                <div>
-                  <dt className="text-ink/55">Fondo</dt>
-                  <dd className="dp-tnum font-bold text-coral">+{stroopsToUsdc(BigInt(record.emergency))}</dd>
-                </div>
-                <div>
-                  <dt className="text-ink/55">Adelanto</dt>
-                  <dd className="dp-tnum font-bold text-ink">{stroopsToUsdc(BigInt(record.repaid))}</dd>
-                </div>
-              </dl>
-            </li>
-          ))}
-        </ol>
+                <p className="mt-1">
+                  <Amount
+                    stroops={BigInt(record.net)}
+                    className="text-2xl font-extrabold text-ink"
+                  />
+                  <span className="ml-2 text-xs text-ink/55">recibiste</span>
+                </p>
+                <dl className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
+                  <div>
+                    <dt className="text-ink/55">Sueldo</dt>
+                    <dd className="dp-tnum font-bold text-ink">
+                      {stroopsToUsdc(BigInt(record.gross))}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink/55">Fondo</dt>
+                    <dd className="dp-tnum font-bold text-coral">
+                      +{stroopsToUsdc(BigInt(record.emergency))}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink/55">Adelanto</dt>
+                    <dd className="dp-tnum font-bold text-ink">
+                      {stroopsToUsdc(BigInt(record.repaid))}
+                    </dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ol>
+        </AnimeReveal>
       )}
     </section>
   );
@@ -685,18 +870,26 @@ function ShareSection({ address }: { address: string }) {
   }, [address]);
 
   return (
-    <section className="rounded-3xl bg-ink p-6 text-bone" aria-labelledby="share-title">
+    <section
+      className="rounded-3xl bg-ink p-6 text-bone"
+      aria-labelledby="share-title"
+    >
       <h2 id="share-title" className="text-lg font-extrabold tracking-tight">
         Compartir mi pasaporte
       </h2>
       <p className="mt-1 text-sm text-bone/70">
-        Un banco, una tienda o un nuevo empleador/a puede verificar tu historial sin pedirte papeles.
+        Un banco, una tienda o un nuevo empleador/a puede verificar tu historial
+        sin pedirte papeles.
       </p>
       <div className="mt-4 grid grid-cols-2 gap-2">
         {canShare ? (
           <button
             type="button"
-            onClick={() => void navigator.share({ title: "Mi pasaporte crediticio", url }).catch(() => undefined)}
+            onClick={() =>
+              void navigator
+                .share({ title: "Mi pasaporte crediticio", url })
+                .catch(() => undefined)
+            }
             className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-coral px-4 text-sm font-bold text-ink"
           >
             Compartir
