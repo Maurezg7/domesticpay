@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+@theme {
+  --color-tinta: #0f1b2d;
+  --color-coral: #e8715a;
+  --color-hueso: #faf7f2;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+@media print {
+  body {
+    background: white !important;
+  }
+}

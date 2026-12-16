@@ -73,7 +73,7 @@ cargo test                                   # tests unitarios con SAC de prueba
 ./scripts/bindings.sh                        # regenera web/packages/domesticpay
 
 # Web
-cd web && pnpm i && pnpm dev
+cd web && bun install && bun run dev
 ```
 
 ## Mapa de contexto (leer según la tarea)

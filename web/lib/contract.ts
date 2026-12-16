@@ -1,0 +1,40 @@
+import { Client, networks, StrKey } from "domesticpay";
+import type { CreditProfile } from "domesticpay";
+
+// Public, read-only configuration. No secret keys belong here.
+export const NETWORK = process.env.NEXT_PUBLIC_NETWORK ?? "testnet";
+export const RPC_URL =
+  process.env.NEXT_PUBLIC_RPC_URL ?? "https://soroban-testnet.stellar.org";
+export const NETWORK_PASSPHRASE =
+  process.env.NEXT_PUBLIC_NETWORK_PASSPHRASE ??
+  networks.testnet.networkPassphrase;
+export const CONTRACT_ID =
+  process.env.NEXT_PUBLIC_DOMESTICPAY_CONTRACT_ID ??
+  networks.testnet.contractId;
+export const USDC_CONTRACT_ID =
+  process.env.NEXT_PUBLIC_USDC_CONTRACT_ID ?? "";
+export const EXPLORER_CONTRACT_URL = `https://stellar.expert/explorer/${NETWORK}/contract/${CONTRACT_ID}`;
+
+let readOnlyClient: Client | null = null;
+
+/** Lazy read-only client: every call is a simulation and never signs. */
+export function getReadOnlyClient(): Client {
+  if (!readOnlyClient) {
+    readOnlyClient = new Client({
+      contractId: CONTRACT_ID,
+      networkPassphrase: NETWORK_PASSPHRASE,
+      rpcUrl: RPC_URL,
+    });
+  }
+  return readOnlyClient;
+}
+
+export function isValidStellarAddress(address: string): boolean {
+  return StrKey.isValidEd25519PublicKey(address);
+}
+
+/** Reads the public credit passport by simulating `get_credit_profile`. */
+export async function getCreditProfile(worker: string): Promise<CreditProfile> {
+  const tx = await getReadOnlyClient().get_credit_profile({ worker });
+  return tx.result;
+}

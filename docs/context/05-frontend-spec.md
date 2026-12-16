@@ -9,7 +9,7 @@
 - Bindings TS del contrato generados con `stellar contract bindings typescript` en `web/packages/domesticpay`.
 - Empleador: **Stellar Wallets Kit v2** (`@creit-tech/stellar-wallets-kit`, se instala desde JSR).
 - Trabajadora: **Smart Account Kit** (`smart-account-kit`) + **OpenZeppelin Relayer / Channels**.
-- Node 22+.
+- **bun** como gestor de paquetes y runner (`bun install`, `bun run dev`, `bun run build`). Node 22+ para compatibilidad.
 
 ## Idioma y tono
 
