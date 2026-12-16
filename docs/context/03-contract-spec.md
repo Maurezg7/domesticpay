@@ -10,8 +10,8 @@
 - Porcentajes: `u32` en **bps** (`10_000 = 100%`).
 - Tiempo: **número de ledger** (`env.ledger().sequence()`, `u32`). Además se guarda `env.ledger().timestamp()` (`u64`) para mostrar fechas.
   Referencia: ~17.280 ledgers por día (≈5 s por ledger). No hardcodear la duración en la UI: mostrar el timestamp.
-- Todas las funciones que cambian estado devuelven `Result<_, Error>`.
-- Toda escritura en storage persistente extiende su TTL (ver skill `soroban-domesticpay-contract`).
+- Todas las funciones que cambian estado devuelven `Result<_, Error>` (excepto `__constructor` y `upgrade`).
+- Toda escritura en storage persistente extiende su TTL (`TTL_THRESHOLD = 30 días`, `TTL_EXTEND_TO = 60 días`, a `17_280` ledgers/día) y toda función pública (incluidos getters) extiende el TTL de `instance()` (`Admin`, `Token`, `Config`).
 
 ## Constantes (en `types.rs` o `lib.rs`)
 
@@ -118,7 +118,7 @@ pub struct CreditProfile {
     pub worker: Address,
     pub score: u32,                // 0..=1000
     pub tier: Symbol,              // "A" | "B" | "C" | "D" | "NEW"
-    pub tenure_ledgers: u32,       // ledger actual - first_ledger
+    pub tenure_ledgers: u32,       // 0 si first_ledger == 0; si no, ledger actual - first_ledger
     pub total_deposits: u32,
     pub on_time_deposits: u32,
     pub punctuality_bps: u32,
@@ -126,7 +126,7 @@ pub struct CreditProfile {
     pub avg_income: i128,          // total_gross / total_deposits
     pub advances_taken: u32,
     pub advances_repaid: u32,
-    pub repayment_bps: u32,
+    pub repayment_bps: u32,        // 6_000 (neutro) si advances_taken == 0
     pub vault_balance: i128,
     pub active_employers: u32,
     pub issued_at_ledger: u32,
@@ -175,7 +175,7 @@ pub enum Error {
 | `reject_advance` | `employer` |
 | `withdraw_emergency` | `worker` |
 | `set_config`, `upgrade` | `admin` |
-| getters (`get_*`) | ninguna |
+| getters (`get_*`, `token`) | ninguna |
 
 ### Firmas y comportamiento
 
@@ -188,14 +188,14 @@ Guarda `Admin`, `Token` y `Config` con los defaults. No puede volver a ejecutars
 fn register_employment(env: Env, employer: Address, worker: Address, salary: i128, period_ledgers: u32) -> Result<(), Error>;
 ```
 - `employer != worker` (`SameAddress`), `salary > 0` (`InvalidAmount`), `period_ledgers > 0` (`InvalidPeriod`).
-- Si ya existe un Employment **activo** para el par → `EmploymentExists`. Si existe inactivo, se reactiva conservando el historial.
+- Si ya existe un Employment **activo** para el par → `EmploymentExists`. Si existe inactivo, se reactiva conservando el historial (actualiza `salary`, `period_ledgers` y `active = true`; mantiene `start_ledger`).
 - Agrega `employer` a `WorkerEmployers(worker)` si no estaba.
 - Evento `EmploymentRegistered`.
 
 ```rust
 fn end_employment(env: Env, employer: Address, worker: Address) -> Result<(), Error>;
 ```
-- Marca `active = false`. Falla con `AdvanceAlreadyOpen` si hay un adelanto `Active` con saldo (no se puede terminar con deuda; ver ADR-007).
+- Requiere que el Employment exista (`EmploymentNotFound`); marca `active = false` (idempotente si ya estaba inactivo). Falla con `AdvanceAlreadyOpen` si hay un adelanto `Active` con saldo (no se puede terminar con deuda; ver ADR-007).
 
 ```rust
 fn set_emergency_fund_ratio(env: Env, worker: Address, ratio_bps: u32) -> Result<(), Error>;
@@ -208,14 +208,14 @@ fn deposit_salary(env: Env, employer: Address, worker: Address, amount: i128) ->
 ```
 Algoritmo **exacto**:
 1. `employer.require_auth()`; `amount > 0`; Employment existe (`EmploymentNotFound`) y activo (`EmploymentInactive`).
-2. `now = env.ledger().sequence()`.
-3. Puntualidad: `on_time = emp.last_deposit_ledger == 0 || now <= emp.last_deposit_ledger + emp.period_ledgers + grace`,
+2. `now = env.ledger().sequence()`, `timestamp = env.ledger().timestamp()`.
+3. Puntualidad (aritmética en `u64` para evitar overflow): `on_time = emp.last_deposit_ledger == 0 || now <= emp.last_deposit_ledger + emp.period_ledgers + grace`,
    con `grace = emp.period_ledgers * cfg.grace_bps / 10_000`.
 4. Repago: si existe `Advance(employer, worker)` con `status == Active`:
-   `repaid = min(adv.outstanding, amount)`; `adv.outstanding -= repaid`; si queda en 0 → `status = Repaid` y `stats.advances_repaid += 1`
-   y evento `AdvanceRepaid`. Si no hay adelanto activo: `repaid = 0`.
+   `repaid = min(adv.outstanding, amount)`; `adv.outstanding -= repaid`; si queda en 0 → `status = Repaid`, `stats.advances_repaid += 1`
+   y evento `AdvanceRepaid` (con `amount: adv.amount`, el monto total del adelanto). Si no hay adelanto activo: `repaid = 0`.
 5. `remaining = amount - repaid`.
-6. `emergency = remaining * ratio_bps / 10_000` (división entera → redondea hacia abajo).
+6. `emergency = remaining.checked_mul(ratio_bps) / 10_000` (o `InvalidAmount` si hay overflow; división entera → redondea hacia abajo).
 7. `net = remaining - emergency`.
 8. Transferencias (token fijo del constructor):
    - si `emergency > 0`: `token.transfer(employer, contract_address, emergency)` y `Vault(worker) += emergency`.
@@ -245,20 +245,20 @@ fn reject_advance(env: Env, employer: Address, worker: Address) -> Result<(), Er
 fn approve_advance(env: Env, employer: Address, worker: Address) -> Result<Advance, Error>;
 ```
 - `employer.require_auth()`; Advance en `Requested` (`NoPendingAdvance`).
-- **Revalida** el límite al momento de aprobar (pudo cambiar).
+- Verifica Employment existente (`EmploymentNotFound`) y activo (`EmploymentInactive`), y **revalida** el límite al momento de aprobar (pudo cambiar).
 - `token.transfer(employer, worker, amount)`; `outstanding = amount`; `status = Active`; `approved_ledger = now`;
   `stats.advances_taken += 1`; `stats.total_advanced += amount`. Evento `AdvanceApproved`.
 
 ```rust
 fn withdraw_emergency(env: Env, worker: Address, amount: i128) -> Result<i128, Error>;
 ```
-- `worker.require_auth()`; `0 < amount <= Vault(worker)` (`InsufficientVault`).
+- `worker.require_auth()`; `amount > 0` (`InvalidAmount`) y `amount <= Vault(worker)` (`InsufficientVault`).
 - `token.transfer(contract, worker, amount)`; devuelve el saldo restante. Evento `EmergencyWithdrawn`.
 
 ```rust
 fn get_history(env: Env, worker: Address, start: u32, limit: u32) -> Vec<PaymentRecord>;
 ```
-Paginado por índice ascendente; `limit` se recorta a `MAX_HISTORY_PAGE`. Si `start >= count` devuelve vacío.
+Paginado por índice ascendente; `limit` se recorta a `MAX_HISTORY_PAGE`. Si `start >= count` o `limit == 0` devuelve vacío.
 
 ```rust
 fn get_credit_profile(env: Env, worker: Address) -> CreditProfile;   // ver 04-credit-model.md
@@ -275,7 +275,7 @@ fn token(env: Env) -> Address;
 
 ```rust
 fn set_config(env: Env, config: Config) -> Result<(), Error>;          // admin; valida min<=default<=max<=10_000 y grace<=10_000
-fn upgrade(env: Env, new_wasm_hash: BytesN<32>);                       // admin; env.deployer().update_current_contract_wasm(...)
+fn upgrade(env: Env, new_wasm_hash: BytesN<32>);                       // admin; env.deployer().update_current_contract(ContractExecutable::Wasm(new_wasm_hash))
 ```
 
 ## Eventos (`events.rs`, usar `#[contractevent]`)
@@ -286,13 +286,13 @@ fn upgrade(env: Env, new_wasm_hash: BytesN<32>);                       // admin;
 | `SalaryDeposited` | worker, employer | gross, repaid, emergency, net, on_time, index |
 | `AdvanceRequested` | worker, employer | amount |
 | `AdvanceApproved` | worker, employer | amount |
-| `AdvanceRepaid` | worker, employer | amount |
+| `AdvanceRepaid` | worker, employer | amount (monto total del adelanto al quedar saldado) |
 | `EmergencyWithdrawn` | worker | amount, remaining |
 | `RatioUpdated` | worker | ratio_bps |
 
 ## Requisitos no funcionales
 
-- Sin `unwrap()` sobre datos de usuario: errores tipados.
+- Sin `unwrap()` sobre datos de usuario: errores tipados (solo se usa `unwrap()` al leer claves de instancia inicializadas en `__constructor`: `Admin`, `Token`, `Config`).
 - `overflow-checks = true` en el perfil release (las multiplicaciones por bps usan `i128`).
 - Funciones puras de cálculo (`credit.rs`) separadas para testearlas sin `Env` pesado.
 - Tamaño del wasm razonable (perfil release con `opt-level = "z"`, `lto = true`).
