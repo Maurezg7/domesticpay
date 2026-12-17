@@ -75,9 +75,9 @@ const INPUT_CLASS =
 const CARD_CLASS =
   "rounded-3xl border border-tinta/10 bg-white p-6 shadow-[0_1px_2px_rgba(15,27,45,0.04),0_12px_32px_rgba(15,27,45,0.06)]";
 const SUCCESS_BOX =
-  "rounded-2xl border border-[#2F9E6B]/30 bg-[#2F9E6B]/10 px-4 py-3 text-sm text-tinta";
+  "rounded-2xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-tinta";
 const WARNING_BOX =
-  "rounded-2xl border border-[#C98A1B]/30 bg-[#C98A1B]/10 px-4 py-3 text-sm text-tinta";
+  "rounded-2xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-tinta";
 const ERROR_BOX =
   "rounded-2xl border border-coral/40 bg-coral/10 px-4 py-3 text-sm text-tinta";
 
@@ -914,11 +914,11 @@ export function EmployerPanel() {
                             <span className="h-4 w-14 animate-pulse rounded-full bg-tinta/10 motion-reduce:animate-none" />
                           ) : infoEmployment?.active &&
                             !infoEmployment.accepted ? (
-                            <span className="rounded-full bg-[#C98A1B]/10 px-2 py-0.5 text-xs font-semibold text-[#8A5A0B]">
+                            <span className="rounded-full bg-warning/10 px-2 py-0.5 text-xs font-semibold text-[#7a4f08]">
                               Por aceptar
                             </span>
                           ) : infoEmployment?.active ? (
-                            <span className="rounded-full bg-[#2F9E6B]/10 px-2 py-0.5 text-xs font-semibold text-[#1F6F4A]">
+                            <span className="rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success-ink">
                               Activa
                             </span>
                           ) : infoEmployment ? (
@@ -1154,11 +1154,11 @@ export function EmployerPanel() {
                       {!selectedInfo ? (
                         <span className="h-5 w-16 animate-pulse rounded-full bg-tinta/10 motion-reduce:animate-none" />
                       ) : employment?.active && !employment.accepted ? (
-                        <span className="rounded-full bg-[#C98A1B]/10 px-2.5 py-1 text-xs font-semibold text-[#8A5A0B]">
+                        <span className="rounded-full bg-warning/10 px-2.5 py-1 text-xs font-semibold text-[#7a4f08]">
                           Esperando que acepte
                         </span>
                       ) : employment?.active ? (
-                        <span className="rounded-full bg-[#2F9E6B]/10 px-2.5 py-1 text-xs font-semibold text-[#1F6F4A]">
+                        <span className="rounded-full bg-success/10 px-2.5 py-1 text-xs font-semibold text-success-ink">
                           Relación activa
                         </span>
                       ) : employment ? (
@@ -1422,9 +1422,9 @@ export function EmployerPanel() {
                         <div
                           role="status"
                           aria-live="polite"
-                          className="mt-6 rounded-3xl border border-[#2F9E6B]/30 bg-[#2F9E6B]/5 p-5"
+                          className="mt-6 rounded-3xl border border-success/30 bg-success/5 p-5"
                         >
-                          <p className="text-sm font-bold text-[#2F9E6B]">
+                          <p className="text-sm font-bold text-success-ink">
                             ✓ Pago confirmado
                           </p>
                           <p className="mt-1 text-xs text-tinta/60">
@@ -1513,8 +1513,8 @@ export function EmployerPanel() {
                                   <span
                                     className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                                       record.on_time
-                                        ? "bg-[#2F9E6B]/10 text-[#1F6F4A]"
-                                        : "bg-[#C98A1B]/10 text-[#8A5A0B]"
+                                        ? "bg-success/10 text-success-ink"
+                                        : "bg-warning/10 text-[#7a4f08]"
                                     }`}
                                   >
                                     {record.on_time ? "A tiempo" : "Tarde"}

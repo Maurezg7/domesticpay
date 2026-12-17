@@ -173,7 +173,7 @@ export function AnimeReveal({
   );
 }
 
-/** Emergency-fund tile: a coral drop falls into it and it pulses when the fund grows. */
+/** Emergency-fund tile: a green drop falls into it and it pulses when the fund grows. */
 export function FundTile({
   stroops,
   title,
@@ -215,7 +215,7 @@ export function FundTile({
       <span
         ref={dropRef}
         aria-hidden="true"
-        className="pointer-events-none absolute right-5 top-4 h-3.5 w-3.5 rounded-full bg-coral opacity-0 shadow-[0_0_14px_rgba(232,113,90,0.7)]"
+        className="pointer-events-none absolute right-5 top-4 h-3.5 w-3.5 rounded-full bg-success opacity-0 shadow-[0_0_14px_rgba(18,163,107,0.7)]"
       />
       {title}
       <span className="mt-1 block text-2xl font-extrabold text-ink">

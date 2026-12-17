@@ -7,10 +7,10 @@ import { stroopsToUsdc } from "@/lib/format";
 // never made-up numbers. Re-read every 5 minutes.
 export const revalidate = 300;
 
-// Third salary of the demo worker: it repaid an advance in the same transaction.
-const DEMO_PAYMENT_INDEX = 2;
+// Fourth salary of the demo worker: on time, and it repaid an advance in the same transaction.
+const DEMO_PAYMENT_INDEX = 3;
 const DEMO_PAYMENT_TX =
-  "4935521801c10ae8a5a8473474b41e2d5aeeaf6c83daaa131216d2d551075055";
+  "d7e333af9cad6e0b0a3e768e7a1eadec3b9fbda6a8c72ab8e1d9e7d7b9aff4c3";
 
 async function loadDemo(): Promise<LandingDemo | null> {
   try {

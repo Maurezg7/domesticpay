@@ -118,10 +118,10 @@ export type LandingDemo = {
 const bpsToPct = (bps: number) =>
   Math.round(Math.max(0, Math.min(10_000, bps)) / 100);
 
-/** Bars are colored by meaning: coral is the emergency fund, green a full component. */
+/** Bars are colored by meaning: green is money saved, bright bone a full component. */
 function barTone(label: string, bps: number): string {
-  if (label === "Ahorro") return "bg-coral";
-  return bps >= 10_000 ? "bg-success" : "bg-bone/70";
+  if (label === "Ahorro") return "bg-success";
+  return bps >= 10_000 ? "bg-bone" : "bg-bone/60";
 }
 
 const txUrl = (hash: string) =>
@@ -231,7 +231,7 @@ export function LandingStory({
       amount: demo ? demo.payment.emergency : "—",
       detail:
         "El porcentaje que eligió la trabajadora, sobre lo que queda después del repago.",
-      tone: "coral",
+      tone: "money",
     },
     {
       step: "03",
@@ -532,8 +532,10 @@ export function LandingStory({
                           : "Tu sueldo llegó"}
                     </p>
                     <p className="text-xs text-ink/70">
-                      Fondo de emergencia +{demo ? demo.payment.emergency : "—"}{" "}
-                      USDC
+                      Fondo de emergencia{" "}
+                      <span className="dp-tnum font-semibold text-success-ink">
+                        +{demo ? demo.payment.emergency : "—"} USDC
+                      </span>
                     </p>
                   </div>
                 </div>

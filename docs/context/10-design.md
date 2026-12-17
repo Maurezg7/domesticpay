@@ -62,13 +62,20 @@ Las cards CSS se quedan para el resto de la web; la landing tiene una escena ins
 
 | Token | Valor | Uso |
 |---|---|---|
-| `ink` | `#0F1B2D` | Texto principal, fondos oscuros, cards premium |
-| `coral` | `#E8715A` | Acento único: CTA principal, "fondo de emergencia", lo que crece |
-| `bone` | `#FAF7F2` | Fondo general |
+| `ink` | `#0B1626` | Navy profundo (confianza): texto principal, fondos oscuros, cards premium |
+| `coral` | `#F0603F` | **Solo acción**: CTA principal y la gota del sueldo. Texto navy encima (5.6:1) |
+| `coral-ink` | `#B8432A` | Coral como texto sobre fondos claros (5.1:1) |
+| `success` | `#12A36B` | **Verde dinero**: fondo de emergencia, ahorro, montos que crecen, "a tiempo" |
+| `success-ink` | `#0D7049` | Verde como texto (5:1 incluso sobre su tinte) |
+| `bone` | `#FAF7F2` | Fondo general (calidez) |
 | `ink-soft` | `#1B2A40` | Superficies sobre `ink` |
 | `mist` | `#E9E4DA` | Bordes, divisores |
-| `success` | `#2F9E6B` | "A tiempo", confirmaciones |
 | `warning` | `#C98A1B` | "Tarde" |
+
+Psicología del color (decisión del humano, 17 dic 2026): navy = confianza y estabilidad; verde = dinero, ahorro y
+crecimiento; coral = cercanía y acción. Cada color tiene un solo significado: el coral ya no marca el ahorro
+(antes marcaba a la vez el fondo de emergencia y los botones). En la escena 3D el chorro y el frasco del fondo
+son verdes y el neto continúa el coral de la gota. El trazo coral del logo (`#E8715A`) no cambia.
 
 - Logo: `web/public/brand/mark.svg` (fondo claro), `mark-light.svg` (fondo oscuro). Íconos de app ya en `web/app/`.
 - Tipografía: **una sola familia** con `next/font` (recomendado: `Inter` o `Geist`), `font-feature-settings: "tnum"` en montos.

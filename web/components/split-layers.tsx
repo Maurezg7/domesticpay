@@ -7,7 +7,7 @@ export type SplitLayerItem = {
   title: string;
   amount: string;
   detail: string;
-  tone: "ink" | "coral" | "bone";
+  tone: "ink" | "money" | "bone";
 };
 
 // No default amounts on purpose: every number shown must come from the contract
@@ -23,14 +23,14 @@ type SplitLayersProps = {
 
 const TONE_CLASSES: Record<SplitLayerItem["tone"], string> = {
   ink: "border-ink/15 bg-ink text-bone shadow-[0_14px_30px_-14px_rgba(15,27,45,0.45)]",
-  coral:
-    "border-coral/50 bg-coral text-ink shadow-[0_18px_36px_-14px_rgba(232,113,90,0.48)]",
+  money:
+    "border-success/50 bg-success text-ink shadow-[0_18px_36px_-14px_rgba(18,163,107,0.45)]",
   bone: "border-mist bg-white text-ink dp-shadow-layered",
 };
 
 const BADGE_CLASSES: Record<SplitLayerItem["tone"], string> = {
   ink: "bg-bone/15 text-bone",
-  coral: "bg-bone/80 text-ink",
+  money: "bg-bone/80 text-ink",
   bone: "bg-success/15 text-success-ink",
 };
 
@@ -102,13 +102,13 @@ export function SplitLayers({
             const subMuted =
               layer.tone === "ink"
                 ? "text-bone/70"
-                : layer.tone === "coral"
+                : layer.tone === "money"
                   ? "text-ink"
                   : "text-ink/70";
             const unitMuted =
               layer.tone === "ink"
                 ? "text-bone/55"
-                : layer.tone === "coral"
+                : layer.tone === "money"
                   ? "text-ink"
                   : "text-ink/65";
 

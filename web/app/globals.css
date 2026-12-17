@@ -1,17 +1,21 @@
 @import "tailwindcss";
 
 @theme {
-  --color-tinta: #0f1b2d;
-  --color-ink: #0f1b2d;
+  /* Deep navy: trust and stability. */
+  --color-tinta: #0b1626;
+  --color-ink: #0b1626;
   --color-ink-soft: #1b2a40;
-  --color-coral: #e8715a;
-  /* Coral for text on light surfaces: 4.8:1 on bone, 5.2:1 on white. */
-  --color-coral-ink: #b84a33;
+  /* Coral is for action only (CTAs, the salary drop): ink text on it is 5.6:1. */
+  --color-coral: #f0603f;
+  /* Coral for text on light surfaces: 5.1:1 on bone, 5.4:1 on white. */
+  --color-coral-ink: #b8432a;
   --color-hueso: #faf7f2;
   --color-bone: #faf7f2;
   --color-mist: #e9e4da;
-  --color-success: #2f9e6b;
-  --color-success-ink: #1f6f4a;
+  /* Money green: savings, amounts that grow, on-time. Ink text on it is 5.6:1. */
+  --color-success: #12a36b;
+  /* Green for text: 5.7:1 on bone, 5.1:1 on its own 12% tint. */
+  --color-success-ink: #0d7049;
   --color-warning: #c98a1b;
 }
 

@@ -1,7 +1,10 @@
 import type { PaymentRecord } from "domesticpay";
 import { formatUsdc } from "@/lib/format";
 
-type SplitAmounts = Pick<PaymentRecord, "gross" | "repaid" | "emergency" | "net">;
+type SplitAmounts = Pick<
+  PaymentRecord,
+  "gross" | "repaid" | "emergency" | "net"
+>;
 
 /**
  * Simple three-amount view of the split returned by `deposit_salary`.
@@ -29,8 +32,8 @@ export function SplitPreview({
       label: "Fondo de emergencia",
       hint: "Se guarda para tu trabajadora",
       amount: record.emergency,
-      box: "border-coral/30 bg-coral/10 text-tinta",
-      dot: "bg-coral",
+      box: "border-success/30 bg-success/10 text-tinta",
+      dot: "bg-success",
     },
     {
       key: "net",
@@ -68,9 +71,7 @@ export function SplitPreview({
               />
               <div className="min-w-0">
                 <p className="text-sm font-semibold">{layer.label}</p>
-                {!compact && (
-                  <p className="text-xs opacity-70">{layer.hint}</p>
-                )}
+                {!compact && <p className="text-xs opacity-70">{layer.hint}</p>}
               </div>
             </div>
             <span className="whitespace-nowrap text-base font-bold tabular-nums">

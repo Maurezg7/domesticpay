@@ -113,13 +113,13 @@ function buildBars(profile: CreditProfile) {
       label: "Puntualidad",
       detail: `${profile.on_time_deposits} de ${profile.total_deposits} ${paymentsWord} a tiempo`,
       bps: clampBps(profile.punctuality_bps),
-      color: "bg-success",
+      color: "bg-ink",
     },
     {
       label: "Antigüedad",
       detail: tenureDetail(profile.tenure_ledgers),
       bps: clampBps(profile.tenure_bps),
-      color: "bg-ink",
+      color: "bg-ink/45",
     },
     {
       label: "Repago",
@@ -134,7 +134,7 @@ function buildBars(profile: CreditProfile) {
       label: "Ahorro",
       detail: `${stroopsToUsdc(profile.vault_balance)} USDC en tu fondo de emergencia`,
       bps: clampBps(profile.savings_bps),
-      color: "bg-coral/65",
+      color: "bg-success",
     },
   ];
 }
@@ -422,7 +422,7 @@ export default async function PassportPage({ params }: PageProps) {
                 href={EXPLORER_CONTRACT_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-coral underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-coral-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
               >
                 Ver contrato en stellar.expert ↗
               </a>

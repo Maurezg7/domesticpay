@@ -71,14 +71,14 @@ export interface HeroSceneController {
 }
 
 const PALETTE = {
-  ink: 0x0f1b2d,
+  ink: 0x0b1626,
   inkSoft: 0x1b2a40,
   inkStream: 0x2c4466,
   coral: 0xe8715a,
   bone: 0xfaf7f2,
   boneWarm: 0xfffdf8,
   mist: 0xe9e1d3,
-  success: 0x2f9e6b,
+  success: 0x12a36b,
 } as const;
 
 const MARK_SCALE = 0.01;
@@ -135,9 +135,7 @@ function createSoftParticleTexture(): CanvasTexture {
   return texture;
 }
 
-function buildStudioEnvironment(
-  renderer: WebGLRenderer,
-): WebGLRenderTarget {
+function buildStudioEnvironment(renderer: WebGLRenderer): WebGLRenderTarget {
   const pmrem = new PMREMGenerator(renderer);
   const envScene = new Scene();
   envScene.background = new Color(PALETTE.bone);
@@ -193,14 +191,18 @@ const BRICK_ROWS: ReadonlyArray<{ y: number; xs: readonly number[] }> = [
 const BRICK_Z = -0.42;
 const CORAL_BRICKS = new Set([5, 11, 16]);
 
-const BRICK_SPECS: BrickSpec[] = BRICK_ROWS.flatMap((row) => row.xs.map((x) => ({ x, y: row.y }))).map(
-  ({ x, y }, i) => ({
-    target: new Vector3(x, y, BRICK_Z),
-    startOffset: new Vector3(Math.sin(i * 2.3) * 0.45, 1.55 + (i % 3) * 0.22, Math.cos(i * 1.7) * 0.35),
-    startRotZ: Math.sin(i * 3.1) * 0.28,
-    tone: CORAL_BRICKS.has(i) ? "coral" : i < 4 ? "inkSoft" : "bone",
-  }),
-);
+const BRICK_SPECS: BrickSpec[] = BRICK_ROWS.flatMap((row) =>
+  row.xs.map((x) => ({ x, y: row.y })),
+).map(({ x, y }, i) => ({
+  target: new Vector3(x, y, BRICK_Z),
+  startOffset: new Vector3(
+    Math.sin(i * 2.3) * 0.45,
+    1.55 + (i % 3) * 0.22,
+    Math.cos(i * 1.7) * 0.35,
+  ),
+  startRotZ: Math.sin(i * 3.1) * 0.28,
+  tone: CORAL_BRICKS.has(i) ? "coral" : i < 4 ? "inkSoft" : "bone",
+}));
 
 export function createHeroScene(
   canvas: HTMLCanvasElement,
@@ -392,7 +394,13 @@ export function createHeroScene(
   // Ambient soft particles
   const particleCount = 44;
   const particlePositions = new Float32Array(particleCount * 3);
-  const particleBase: Array<{ x: number; y: number; z: number; phase: number; speed: number }> = [];
+  const particleBase: Array<{
+    x: number;
+    y: number;
+    z: number;
+    phase: number;
+    speed: number;
+  }> = [];
   for (let i = 0; i < particleCount; i++) {
     const x = Math.sin(i * 1.73) * 2.7;
     const y = Math.cos(i * 2.11) * 1.75;
@@ -464,10 +472,11 @@ export function createHeroScene(
       opacity: 0,
     }),
   );
+  // Savings are money green; the net keeps the coral of the salary drop.
   const emergencyStreamMat = trackMat(
     new MeshStandardMaterial({
-      color: PALETTE.coral,
-      emissive: PALETTE.coral,
+      color: PALETTE.success,
+      emissive: PALETTE.success,
       emissiveIntensity: 0.95,
       roughness: 0.2,
       transparent: true,
@@ -476,8 +485,8 @@ export function createHeroScene(
   );
   const netStreamMat = trackMat(
     new MeshStandardMaterial({
-      color: PALETTE.success,
-      emissive: PALETTE.success,
+      color: PALETTE.coral,
+      emissive: PALETTE.coral,
       emissiveIntensity: 0.45,
       roughness: 0.18,
       transparent: true,
@@ -562,8 +571,8 @@ export function createHeroScene(
   liquidGeo.translate(0, liquidHeightMax / 2, 0);
   const liquidMat = trackMat(
     new MeshStandardMaterial({
-      color: PALETTE.coral,
-      emissive: PALETTE.coral,
+      color: PALETTE.success,
+      emissive: PALETTE.success,
       emissiveIntensity: 0.55,
       roughness: 0.25,
       transparent: true,
@@ -575,7 +584,7 @@ export function createHeroScene(
   liquidMesh.scale.y = 0.02;
   jarGroup.add(liquidMesh);
 
-  const jarLight = new PointLight(PALETTE.coral, 0, 2.8);
+  const jarLight = new PointLight(PALETTE.success, 0, 2.8);
   jarLight.position.set(0, 0.45, 0.15);
   jarGroup.add(jarLight);
 
@@ -677,7 +686,11 @@ export function createHeroScene(
   let lastElapsed = 0;
   let disposed = false;
 
-  const project = (local: Vector3, parent: Group, opacity: number): SceneAnchor => {
+  const project = (
+    local: Vector3,
+    parent: Group,
+    opacity: number,
+  ): SceneAnchor => {
     anchorPoint.copy(local).applyMatrix4(parent.matrixWorld).project(camera);
     return {
       x: (anchorPoint.x + 1) * 0.5 * viewWidth,
@@ -690,7 +703,15 @@ export function createHeroScene(
 
   const update = (progress: number, elapsedSeconds: number): SceneFrame => {
     if (disposed) {
-      return { act: 1, handoff: 0, anchors: { repaid: hiddenAnchor, emergency: hiddenAnchor, net: hiddenAnchor } };
+      return {
+        act: 1,
+        handoff: 0,
+        anchors: {
+          repaid: hiddenAnchor,
+          emergency: hiddenAnchor,
+          net: hiddenAnchor,
+        },
+      };
     }
 
     const t = evaluateTimeline(progress, brickMeshes.length);
@@ -714,14 +735,20 @@ export function createHeroScene(
     houseGroup.rotation.y =
       t.act4.groupRotationY +
       Math.sin(elapsedSeconds * 0.7) * 0.03 * (1 - t.act4.morph);
-    houseGroup.rotation.x = t.act4.groupRotationX - pointer.y * 0.06 * (1 - t.act4.morph);
+    houseGroup.rotation.x =
+      t.act4.groupRotationX - pointer.y * 0.06 * (1 - t.act4.morph);
     houseGroup.rotation.y += pointer.x * 0.12 * (1 - t.act4.morph);
 
     // Act 1: Droplet & ambient particles
     dropletMesh.visible = t.act1.dropOpacity > 0.01;
     if (dropletMesh.visible) {
-      const idleBob = Math.sin(elapsedSeconds * 2.1) * 0.05 * (1 - t.act1.dropProgress);
-      dropletMesh.position.set(apexWorld.x, t.act1.dropY + idleBob, apexWorld.z + 0.05);
+      const idleBob =
+        Math.sin(elapsedSeconds * 2.1) * 0.05 * (1 - t.act1.dropProgress);
+      dropletMesh.position.set(
+        apexWorld.x,
+        t.act1.dropY + idleBob,
+        apexWorld.z + 0.05,
+      );
       const pulseScale = 1 + t.act1.impactPulse * 0.35;
       dropletMesh.scale.setScalar(pulseScale);
       dropletMat.opacity = t.act1.dropOpacity;
@@ -845,11 +872,19 @@ export function createHeroScene(
       act: t.act,
       handoff: t.act4.handoff,
       anchors: {
-        repaid: labels ? project(repaidEnd, streamsGroup, t.act2.repaidFlow) : hiddenAnchor,
-        emergency: jarGroup.visible
-          ? project(jarTop, jarGroup, Math.min(t.act2.emergencyFlow, t.act2.jarOpacity))
+        repaid: labels
+          ? project(repaidEnd, streamsGroup, t.act2.repaidFlow)
           : hiddenAnchor,
-        net: labels ? project(netEnd, streamsGroup, t.act2.netFlow) : hiddenAnchor,
+        emergency: jarGroup.visible
+          ? project(
+              jarTop,
+              jarGroup,
+              Math.min(t.act2.emergencyFlow, t.act2.jarOpacity),
+            )
+          : hiddenAnchor,
+        net: labels
+          ? project(netEnd, streamsGroup, t.act2.netFlow)
+          : hiddenAnchor,
       },
     };
   };
@@ -871,7 +906,10 @@ export function createHeroScene(
   };
 
   const setPointer = (x: number, y: number) => {
-    pointerTarget.set(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)));
+    pointerTarget.set(
+      Math.max(-1, Math.min(1, x)),
+      Math.max(-1, Math.min(1, y)),
+    );
   };
 
   const dispose = () => {

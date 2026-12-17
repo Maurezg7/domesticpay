@@ -35,7 +35,8 @@ function readScrollProgress(sections: HTMLElement[]): number {
     let f = (center - rect.top) / Math.max(1, rect.height);
     if (k === 0) {
       // Start at 0 with the page at the top, wherever the section begins.
-      const atRest = (center - (rect.top + window.scrollY)) / Math.max(1, rect.height);
+      const atRest =
+        (center - (rect.top + window.scrollY)) / Math.max(1, rect.height);
       f = atRest < 1 ? (f - atRest) / (1 - atRest) : f;
     }
     if (k === sections.length - 1) f /= 0.55; // finish the hand-off while the section is in view
@@ -67,8 +68,15 @@ export default function HeroScene({ splits, labels, onReady, onFail }: Props) {
       return;
     }
 
-    const sections = Array.from(document.querySelectorAll<HTMLElement>("[data-scene-act]"));
-    const pins: Array<[HTMLDivElement | null, keyof ReturnType<typeof controller.update>["anchors"]]> = [
+    const sections = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-scene-act]"),
+    );
+    const pins: Array<
+      [
+        HTMLDivElement | null,
+        keyof ReturnType<typeof controller.update>["anchors"],
+      ]
+    > = [
       [repaidRef.current, "repaid"],
       [emergencyRef.current, "emergency"],
       [netRef.current, "net"],
@@ -79,13 +87,17 @@ export default function HeroScene({ splits, labels, onReady, onFail }: Props) {
       el.style.transform = `translate3d(${a.x.toFixed(1)}px, ${a.y.toFixed(1)}px, 0) translate(-50%, 14px)`;
     };
 
-    const resize = () => controller.resize(canvas.clientWidth, canvas.clientHeight);
+    const resize = () =>
+      controller.resize(canvas.clientWidth, canvas.clientHeight);
     resize();
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(canvas);
 
     const onPointer = (e: PointerEvent) => {
-      controller.setPointer((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
+      controller.setPointer(
+        (e.clientX / window.innerWidth) * 2 - 1,
+        (e.clientY / window.innerHeight) * 2 - 1,
+      );
     };
     window.addEventListener("pointermove", onPointer, { passive: true });
 
@@ -155,9 +167,24 @@ export default function HeroScene({ splits, labels, onReady, onFail }: Props) {
       <canvas ref={canvasRef} className="dp-scene-canvas h-full w-full" />
       {labels && (
         <>
-          <ScenePin pinRef={repaidRef} title="Repago del adelanto" amount={labels.repaid} tone="ink" />
-          <ScenePin pinRef={emergencyRef} title="Fondo de emergencia" amount={labels.emergency} tone="coral" />
-          <ScenePin pinRef={netRef} title="Neto a la trabajadora" amount={labels.net} tone="bone" />
+          <ScenePin
+            pinRef={repaidRef}
+            title="Repago del adelanto"
+            amount={labels.repaid}
+            tone="ink"
+          />
+          <ScenePin
+            pinRef={emergencyRef}
+            title="Fondo de emergencia"
+            amount={labels.emergency}
+            tone="money"
+          />
+          <ScenePin
+            pinRef={netRef}
+            title="Neto a la trabajadora"
+            amount={labels.net}
+            tone="bone"
+          />
         </>
       )}
     </div>
@@ -166,7 +193,7 @@ export default function HeroScene({ splits, labels, onReady, onFail }: Props) {
 
 const PIN_TONES = {
   ink: "bg-ink text-bone",
-  coral: "bg-coral text-ink",
+  money: "bg-success text-ink",
   bone: "bg-white text-ink border border-mist",
 } as const;
 
@@ -186,9 +213,12 @@ function ScenePin({
       ref={pinRef}
       className={`absolute left-0 top-0 whitespace-nowrap rounded-xl px-3 py-1.5 text-center opacity-0 dp-shadow-layered will-change-transform ${PIN_TONES[tone]}`}
     >
-      <p className="text-[10px] font-semibold uppercase tracking-wider opacity-75">{title}</p>
+      <p className="text-[10px] font-semibold uppercase tracking-wider opacity-75">
+        {title}
+      </p>
       <p className="dp-tnum text-sm font-bold">
-        {amount} <span className="text-[11px] font-medium opacity-60">USDC</span>
+        {amount}{" "}
+        <span className="text-[11px] font-medium opacity-60">USDC</span>
       </p>
     </div>
   );

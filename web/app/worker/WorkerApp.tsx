@@ -121,7 +121,7 @@ function ActionFeedback({
             href={txExplorerUrl(state.hash)}
             target="_blank"
             rel="noreferrer"
-            className="mt-1 inline-block font-semibold text-coral underline-offset-4 hover:underline"
+            className="mt-1 inline-block font-semibold text-coral-ink underline-offset-4 hover:underline"
           >
             Ver la operación en stellar.expert ↗
           </a>
@@ -424,7 +424,7 @@ function ScoreCard({
         </p>
         <Link
           href={`/passport/${address}`}
-          className="text-xs font-semibold text-coral underline-offset-4 hover:underline"
+          className="text-xs font-semibold text-coral-ink underline-offset-4 hover:underline"
         >
           Ver mi pasaporte →
         </Link>
@@ -472,7 +472,7 @@ function Balances({ overview }: { overview: WorkerOverview }) {
         <p className="mt-1 text-[11px] text-ink/50">En tu billetera</p>
       </div>
       <FundTile
-        className="rounded-3xl border border-coral/30 bg-coral/10 p-4"
+        className="rounded-3xl border border-success/30 bg-success/10 p-4"
         stroops={overview.vault}
         title={
           <p className="text-xs font-semibold text-ink/70">
@@ -892,7 +892,7 @@ function SavingsSection({
           </button>
         </div>
         {withdrawError && (
-          <p role="alert" className="mt-2 text-sm font-semibold text-coral">
+          <p role="alert" className="mt-2 text-sm font-semibold text-coral-ink">
             {withdrawError}
           </p>
         )}
@@ -957,7 +957,7 @@ function PaymentsSection({ history }: { history: PaymentRecord[] }) {
                   </div>
                   <div>
                     <dt className="text-ink/55">Fondo</dt>
-                    <dd className="dp-tnum font-bold text-coral">
+                    <dd className="dp-tnum font-bold text-success-ink">
                       +{stroopsToUsdc(BigInt(record.emergency))}
                     </dd>
                   </div>
