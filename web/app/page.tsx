@@ -1,12 +1,12 @@
 import { LandingStory, type LandingDemo } from "@/components/landing-story";
 import { getCreditProfile, getPaymentHistory } from "@/lib/contract";
+import { DEMO_WORKER } from "@/lib/demo";
 import { stroopsToUsdc } from "@/lib/format";
 
 // The landing shows a real worker and a real payment from the testnet contract,
 // never made-up numbers. Re-read every 5 minutes.
 export const revalidate = 300;
 
-const DEMO_WORKER = "GAKYEERF36KXYZ5V5NXF5NKEZ4CGPDWNBEYYZUTKRSSEJ5P5KQTALPFJ";
 // Third salary of the demo worker: it repaid an advance in the same transaction.
 const DEMO_PAYMENT_INDEX = 2;
 const DEMO_PAYMENT_TX =

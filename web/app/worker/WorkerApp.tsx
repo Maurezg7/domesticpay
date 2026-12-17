@@ -230,7 +230,7 @@ export function WorkerApp() {
   if (restoring) {
     return (
       <main
-        className="mx-auto w-full max-w-md flex-1 px-5 py-10"
+        className="dp-shell flex-1 py-10 md:grid md:grid-cols-2 md:items-start md:gap-6 xl:grid-cols-3"
         aria-busy="true"
       >
         <div className="h-48 animate-pulse rounded-3xl bg-mist/70" />
@@ -284,7 +284,7 @@ export function WorkerApp() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-md flex-1 px-5 pb-16 pt-6">
+    <main className="dp-shell flex-1 pb-16 pt-6">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-semibold text-ink/60">
           Hola 👋{" "}
@@ -316,7 +316,10 @@ export function WorkerApp() {
       )}
 
       {!overview && !loadError && (
-        <div aria-busy="true" className="mt-4 space-y-4">
+        <div
+          aria-busy="true"
+          className="mt-4 space-y-4 md:grid md:grid-cols-2 md:gap-6 md:space-y-0 xl:grid-cols-3"
+        >
           <div className="h-44 animate-pulse rounded-3xl bg-ink/80" />
           <div className="h-24 animate-pulse rounded-3xl bg-mist/70" />
           <div className="h-56 animate-pulse rounded-3xl bg-mist/50" />
@@ -324,71 +327,77 @@ export function WorkerApp() {
       )}
 
       {overview && (
-        <div className="mt-4 space-y-5">
-          {overview.offers.length > 0 && (
-            <OffersSection
-              offers={overview.offers}
+        <div className="mt-4 space-y-5 md:grid md:grid-cols-2 md:items-start md:gap-6 md:space-y-0 xl:grid-cols-3">
+          <div className="space-y-5 md:row-span-2 xl:row-span-1">
+            {overview.offers.length > 0 && (
+              <OffersSection
+                offers={overview.offers}
+                busy={busy}
+                action={action}
+                onAccept={(employer) =>
+                  run(
+                    "accept",
+                    "Aceptaste la relación laboral. Desde su próximo pago, suma a tu historial.",
+                    (s) => acceptEmployment(address, employer, s),
+                  )
+                }
+                onDecline={(employer) =>
+                  run("decline", "Rechazaste la oferta.", (s) =>
+                    declineEmployment(address, employer, s),
+                  )
+                }
+              />
+            )}
+            <ScoreCard overview={overview} address={address} />
+            <Balances overview={overview} />
+            <PayCode address={address} />
+          </div>
+          <div className="space-y-5">
+            {overview.employers.length === 0 && overview.offers.length === 0 ? (
+              <EmptyState />
+            ) : (
+              <AdvanceSection
+                employers={overview.employers}
+                busy={busy}
+                action={action}
+                onRequest={(employer, amount) =>
+                  run(
+                    "advance",
+                    "Pedido enviado. Tu empleador/a tiene que aprobarlo.",
+                    (s) => requestAdvance(address, employer, amount, s),
+                  )
+                }
+                onCancel={(employer) =>
+                  run("cancel", "Cancelaste el pedido de adelanto.", (s) =>
+                    cancelAdvance(address, employer, s),
+                  )
+                }
+              />
+            )}
+            <SavingsSection
+              overview={overview}
               busy={busy}
               action={action}
-              onAccept={(employer) =>
+              onRatio={(bps) =>
                 run(
-                  "accept",
-                  "Aceptaste la relación laboral. Desde su próximo pago, suma a tu historial.",
-                  (s) => acceptEmployment(address, employer, s),
+                  "ratio",
+                  `Desde tu próximo sueldo se guarda el ${formatBps(bps)}.`,
+                  (s) => setEmergencyRatio(address, bps, s),
                 )
               }
-              onDecline={(employer) =>
-                run("decline", "Rechazaste la oferta.", (s) =>
-                  declineEmployment(address, employer, s),
+              onWithdraw={(amount) =>
+                run(
+                  "withdraw",
+                  `Retiraste ${stroopsToUsdc(amount)} USDC a tu billetera.`,
+                  (s) => withdrawEmergency(address, amount, s),
                 )
               }
             />
-          )}
-          <ScoreCard overview={overview} address={address} />
-          <Balances overview={overview} />
-          <PayCode address={address} />
-          {overview.employers.length === 0 && overview.offers.length === 0 ? (
-            <EmptyState />
-          ) : (
-            <AdvanceSection
-              employers={overview.employers}
-              busy={busy}
-              action={action}
-              onRequest={(employer, amount) =>
-                run(
-                  "advance",
-                  "Pedido enviado. Tu empleador/a tiene que aprobarlo.",
-                  (s) => requestAdvance(address, employer, amount, s),
-                )
-              }
-              onCancel={(employer) =>
-                run("cancel", "Cancelaste el pedido de adelanto.", (s) =>
-                  cancelAdvance(address, employer, s),
-                )
-              }
-            />
-          )}
-          <SavingsSection
-            overview={overview}
-            busy={busy}
-            action={action}
-            onRatio={(bps) =>
-              run(
-                "ratio",
-                `Desde tu próximo sueldo se guarda el ${formatBps(bps)}.`,
-                (s) => setEmergencyRatio(address, bps, s),
-              )
-            }
-            onWithdraw={(amount) =>
-              run(
-                "withdraw",
-                `Retiraste ${stroopsToUsdc(amount)} USDC a tu billetera.`,
-                (s) => withdrawEmergency(address, amount, s),
-              )
-            }
-          />
-          <PaymentsSection history={overview.history} />
-          <ShareSection address={address} />
+          </div>
+          <div className="space-y-5 md:col-start-2 xl:col-start-3 xl:row-start-1">
+            <PaymentsSection history={overview.history} />
+            <ShareSection address={address} />
+          </div>
         </div>
       )}
     </main>

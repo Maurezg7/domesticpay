@@ -682,11 +682,8 @@ export function EmployerPanel() {
     amountStroops !== null;
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
+    <main className="dp-shell flex-1 py-10">
       <div className="flex flex-col gap-2">
-        <p className="text-sm font-semibold uppercase tracking-wide text-coral">
-          Empleador/a
-        </p>
         <h1 className="text-3xl font-extrabold tracking-tight text-tinta sm:text-4xl">
           Tu panel de pagos
         </h1>
@@ -697,37 +694,85 @@ export function EmployerPanel() {
       </div>
 
       {!address ? (
-        <section className={`mt-10 max-w-2xl ${CARD_CLASS}`}>
-          <Image
-            src="/brand/mark.svg"
-            alt=""
-            aria-hidden="true"
-            width={48}
-            height={35}
-            unoptimized
-          />
-          <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-tinta">
-            Conecta tu billetera
-          </h2>
-          <p className="mt-2 leading-relaxed text-tinta/70">
-            Usa Freighter en la red de prueba (testnet) para registrar a tus
-            trabajadoras, pagar sueldos y aprobar adelantos.
-          </p>
-          {walletError && (
-            <p role="alert" className={`mt-4 ${ERROR_BOX}`}>
-              {walletError}
+        <div className="mt-10 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] xl:gap-10">
+          <section className={CARD_CLASS}>
+            <Image
+              src="/brand/mark.svg"
+              alt=""
+              aria-hidden="true"
+              width={48}
+              height={35}
+              unoptimized
+            />
+            <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-tinta">
+              Conecta tu billetera
+            </h2>
+            <p className="mt-2 leading-relaxed text-tinta/70">
+              Usa Freighter en la red de prueba (testnet) para registrar a tus
+              trabajadoras, pagar sueldos y aprobar adelantos.
             </p>
-          )}
-          <button
-            type="button"
-            onClick={handleConnect}
-            disabled={walletConnecting}
-            className={`mt-6 ${PRIMARY_BUTTON}`}
+            {walletError && (
+              <p role="alert" className={`mt-4 ${ERROR_BOX}`}>
+                {walletError}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={handleConnect}
+              disabled={walletConnecting}
+              className={`mt-6 ${PRIMARY_BUTTON}`}
+            >
+              {walletConnecting && <Spinner />}
+              {walletConnecting ? "Conectando…" : "Conectar billetera"}
+            </button>
+          </section>
+
+          <section
+            aria-labelledby="pasos-titulo"
+            className="rounded-3xl border border-mist p-6 sm:p-8"
           >
-            {walletConnecting && <Spinner />}
-            {walletConnecting ? "Conectando…" : "Conectar wallet"}
-          </button>
-        </section>
+            <h2
+              id="pasos-titulo"
+              className="text-xl font-extrabold tracking-tight text-tinta"
+            >
+              Cómo funciona
+            </h2>
+            <ol className="mt-6 grid gap-6 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+              {[
+                {
+                  title: "Registras la relación",
+                  text: "Pega el código para cobrar de tu trabajadora, su sueldo y cada cuánto le pagas.",
+                },
+                {
+                  title: "Ella la acepta",
+                  text: "Desde su app confirma la oferta. Sin su permiso nadie puede pagarle ni tocar su historial.",
+                },
+                {
+                  title: "Pagas en un solo paso",
+                  text: "Ves el desglose antes de firmar: adelanto, fondo de emergencia y neto, en la misma operación.",
+                },
+              ].map((step, index) => (
+                <li
+                  key={step.title}
+                  className="flex gap-4 sm:flex-col sm:gap-3 lg:flex-row xl:flex-col"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-bold text-bone"
+                  >
+                    {index + 1}
+                  </span>
+                  <div>
+                    <h3 className="font-bold text-tinta">{step.title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-tinta/70">
+                      {step.text}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
       ) : (
         <>
           <section className={`mt-8 ${CARD_CLASS}`}>
@@ -802,7 +847,7 @@ export function EmployerPanel() {
             </div>
           </section>
 
-          <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
+          <div className="mt-8 grid gap-6 md:grid-cols-[minmax(240px,300px)_minmax(0,1fr)] xl:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] xl:gap-10">
             <aside className={`self-start ${CARD_CLASS}`}>
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-lg font-bold tracking-tight text-tinta">

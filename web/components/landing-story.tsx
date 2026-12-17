@@ -244,7 +244,7 @@ export function LandingStory({
 
   return (
     <>
-      <main className="grid flex-1 grid-cols-1 overflow-x-clip lg:grid-cols-[minmax(1.5rem,1fr)_minmax(0,37rem)_minmax(0,35rem)_minmax(1.5rem,1fr)]">
+      <main className="grid flex-1 grid-cols-1 overflow-x-clip lg:grid-cols-[minmax(clamp(1.5rem,3.2vw,4.5rem),1fr)_minmax(0,72rem)_minmax(0,70rem)_minmax(clamp(1.5rem,3.2vw,4.5rem),1fr)]">
         {/* Full-bleed alternating section backgrounds */}
         <div
           aria-hidden="true"
@@ -268,12 +268,12 @@ export function LandingStory({
           ref={act1Ref}
           data-act="1"
           data-scene-act="1"
-          className="relative z-10 col-start-1 row-start-1 px-6 pb-10 pt-10 sm:pt-14 lg:col-start-2 lg:row-start-1 lg:px-0 lg:pb-24 lg:pr-10 lg:pt-16"
+          className="relative z-10 col-start-1 row-start-1 px-6 pb-10 pt-10 sm:pt-14 md:px-10 lg:col-start-2 lg:row-start-1 lg:px-0 lg:pb-24 lg:pr-10 lg:pt-16"
         >
           <KineticText
             as="h1"
             variant="rise"
-            className="text-[clamp(2.5rem,4.6vw,4rem)] font-extrabold leading-[1] tracking-[-0.03em] text-ink"
+            className="text-[clamp(2.5rem,4.6vw,5.75rem)] font-extrabold leading-[1] tracking-[-0.03em] text-ink"
             segments={[
               { text: "Del trabajo informal al " },
               {
@@ -351,7 +351,7 @@ export function LandingStory({
                 <h2 className="text-base font-bold text-ink">
                   {benefit.title}
                 </h2>
-                <p className="mt-1 text-sm leading-relaxed text-ink/75">
+                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink/75">
                   {benefit.description}
                 </p>
               </li>
@@ -364,7 +364,7 @@ export function LandingStory({
           aria-label="Vista previa del pasaporte crediticio"
           data-scene-stage=""
           data-scene={sceneMode}
-          className="relative z-20 col-start-1 row-start-2 px-6 pb-16 pt-2 lg:col-span-2 lg:col-start-3 lg:row-span-4 lg:row-start-1 lg:p-0"
+          className="relative z-20 col-start-1 row-start-2 px-6 pb-16 pt-2 md:px-10 lg:col-span-2 lg:col-start-3 lg:row-span-4 lg:row-start-1 lg:p-0"
         >
           <div className="relative mx-auto max-w-md lg:sticky lg:top-16 lg:flex lg:h-[calc(100svh-4rem)] lg:max-w-none lg:items-center">
             {/* Poster while the scene loads (Blender render of the same mark). */}
@@ -552,11 +552,11 @@ export function LandingStory({
           id="como-funciona"
           data-act="2"
           data-scene-act="2"
-          className="relative z-10 col-start-1 row-start-3 scroll-mt-20 px-6 py-16 lg:col-start-2 lg:row-start-2 lg:px-0 lg:py-24 lg:pr-10"
+          className="relative z-10 col-start-1 row-start-3 scroll-mt-20 px-6 py-16 md:px-10 lg:col-start-2 lg:row-start-2 lg:px-0 lg:py-24 lg:pr-10"
         >
           <KineticText
             variant="scrub"
-            className="text-[clamp(2.1rem,4vw,3.35rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-ink"
+            className="text-[clamp(2.1rem,4vw,4.75rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-ink"
             segments={[
               { text: "Un pago. Tres destinos. " },
               {
@@ -630,11 +630,11 @@ export function LandingStory({
           id="historial"
           data-act="3"
           data-scene-act="3"
-          className="relative z-10 col-start-1 row-start-4 scroll-mt-20 px-6 py-16 lg:col-start-2 lg:row-start-3 lg:flex lg:min-h-[80svh] lg:flex-col lg:justify-center lg:px-0 lg:py-24 lg:pr-10"
+          className="relative z-10 col-start-1 row-start-4 scroll-mt-20 px-6 py-16 md:px-10 lg:col-start-2 lg:row-start-3 lg:flex lg:min-h-[80svh] lg:flex-col lg:justify-center lg:px-0 lg:py-24 lg:pr-10"
         >
           <KineticText
             variant="drop"
-            className="text-[clamp(2.1rem,4vw,3.35rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-ink"
+            className="text-[clamp(2.1rem,4vw,4.75rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-ink"
             segments={[
               { text: "Cada pago es un " },
               { text: "ladrillo.", className: "text-coral-ink" },
@@ -704,11 +704,11 @@ export function LandingStory({
           id="pasaporte"
           data-act="4"
           data-scene-act="4"
-          className="relative z-10 col-start-1 row-start-5 scroll-mt-20 px-6 py-16 text-bone lg:col-start-2 lg:row-start-4 lg:flex lg:min-h-[90svh] lg:flex-col lg:justify-center lg:px-0 lg:py-24 lg:pr-10"
+          className="relative z-10 col-start-1 row-start-5 scroll-mt-20 px-6 py-16 text-bone md:px-10 lg:col-start-2 lg:row-start-4 lg:flex lg:min-h-[90svh] lg:flex-col lg:justify-center lg:px-0 lg:py-24 lg:pr-10"
         >
           <KineticText
             variant="scrub"
-            className="text-[clamp(2.1rem,4vw,3.35rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-bone"
+            className="text-[clamp(2.1rem,4vw,4.75rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-bone"
             segments={[
               { text: "Tu historial te pertenece. " },
               { text: "Verificable por cualquiera.", className: "text-coral" },
@@ -757,13 +757,13 @@ export function LandingStory({
       {/* Closing ask: the employer acts first. */}
       <section
         aria-labelledby="cierre-titulo"
-        className="bg-ink px-6 pb-20 pt-4 text-bone"
+        className="bg-ink pb-20 pt-4 text-bone"
       >
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 border-t border-bone/10 pt-12 lg:flex-row lg:items-end lg:justify-between">
+        <div className="dp-shell flex flex-col gap-6 border-t border-bone/10 pt-12 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <h2
               id="cierre-titulo"
-              className="text-[clamp(1.9rem,3.4vw,2.75rem)] font-extrabold leading-[1.05] tracking-[-0.025em]"
+              className="text-[clamp(1.9rem,3.4vw,3.75rem)] font-extrabold leading-[1.05] tracking-[-0.025em]"
             >
               ¿Pagas a una trabajadora del hogar?
             </h2>

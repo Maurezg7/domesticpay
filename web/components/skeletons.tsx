@@ -6,7 +6,7 @@ export function PassportSkeleton() {
       className="flex-1"
     >
       <section className="bg-ink pb-16 pt-10 text-bone sm:pb-20 sm:pt-12">
-        <div className="mx-auto max-w-4xl px-6">
+        <div className="dp-shell">
           <div className="mb-8 flex items-center justify-between gap-3">
             <div className="dp-skeleton h-5 w-32 rounded-full bg-bone/15" />
             <div className="dp-skeleton h-7 w-48 rounded-full bg-bone/15" />

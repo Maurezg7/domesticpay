@@ -190,7 +190,7 @@ export default async function PassportPage({ params }: PageProps) {
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_70%_20%,rgba(232,113,90,0.16),transparent_52%)] print:hidden"
         />
 
-        <div className="relative mx-auto max-w-4xl px-6 print:max-w-none print:px-0">
+        <div className="dp-shell relative print:max-w-none print:px-0">
           <div className="mb-8 flex flex-wrap items-center justify-between gap-3 print:hidden">
             <Link
               href="/"
@@ -309,7 +309,7 @@ export default async function PassportPage({ params }: PageProps) {
 
       {/* Bone Details & Verification Section */}
       <section className="bg-bone py-12 sm:py-16 print:bg-white print:py-6">
-        <div className="mx-auto max-w-4xl space-y-8 px-6 print:max-w-none print:px-0">
+        <div className="dp-shell space-y-8 print:max-w-none print:px-0 xl:grid xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] xl:items-start xl:gap-8 xl:space-y-0">
           <article className="rounded-3xl border border-mist bg-white p-6 dp-shadow-layered sm:p-10 print:border-ink/20 print:shadow-none">
             <section aria-label="Componentes del score">
               <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-ink/60">

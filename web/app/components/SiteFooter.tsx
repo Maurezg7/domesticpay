@@ -4,7 +4,7 @@ import { CONTRACT_ID, EXPLORER_CONTRACT_URL, NETWORK } from "@/lib/contract";
 export function SiteFooter() {
   return (
     <footer className="mt-auto border-t border-bone/10 bg-ink text-bone/75 print:hidden">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-12 md:flex-row md:items-end md:justify-between">
+      <div className="dp-shell flex flex-col gap-6 py-12 md:flex-row md:items-end md:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
             <Image
