@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { StrKey } from "domesticpay";
 import type { Advance, Employment, PaymentRecord } from "domesticpay";
+import { NETWORK } from "@/lib/contract";
 import {
   LEDGERS_PER_DAY,
   actionErrorMessage,
@@ -58,10 +59,15 @@ const STEP_LABEL: Record<TxStep, string> = {
   sending: "Enviando a la red…",
 };
 
+// Pay periods in ledgers (~5 s each). On testnet the contract's minimum period
+// is 120 ledgers (~10 min) so a demo can go through several periods quickly.
 const PERIOD_OPTIONS = [
-  { days: 7, label: "Cada semana (7 días)" },
-  { days: 15, label: "Cada quincena (15 días)" },
-  { days: 30, label: "Cada mes (30 días)" },
+  ...(NETWORK === "testnet"
+    ? [{ ledgers: 120, label: "Cada 10 minutos (prueba en testnet)" }]
+    : []),
+  { ledgers: 7 * LEDGERS_PER_DAY, label: "Cada semana (7 días)" },
+  { ledgers: 15 * LEDGERS_PER_DAY, label: "Cada quincena (15 días)" },
+  { ledgers: 30 * LEDGERS_PER_DAY, label: "Cada mes (30 días)" },
 ];
 
 const PRIMARY_BUTTON =
@@ -250,7 +256,9 @@ export function EmployerPanel() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [addWorkerInput, setAddWorkerInput] = useState("");
   const [addSalaryInput, setAddSalaryInput] = useState("");
-  const [addPeriodDays, setAddPeriodDays] = useState(30);
+  const [addPeriodLedgers, setAddPeriodLedgers] = useState(
+    30 * LEDGERS_PER_DAY,
+  );
   const [addFormError, setAddFormError] = useState<string | null>(null);
 
   const [salaryInput, setSalaryInput] = useState("");
@@ -526,7 +534,7 @@ export function EmployerPanel() {
         address,
         worker,
         salary,
-        addPeriodDays * LEDGERS_PER_DAY,
+        addPeriodLedgers,
         setActionStep,
       );
       const nextAddresses = Array.from(
@@ -1030,15 +1038,15 @@ export function EmployerPanel() {
                         </label>
                         <select
                           id="worker-period"
-                          value={addPeriodDays}
+                          value={addPeriodLedgers}
                           onChange={(event) =>
-                            setAddPeriodDays(Number(event.target.value))
+                            setAddPeriodLedgers(Number(event.target.value))
                           }
                           disabled={busy}
                           className={INPUT_CLASS}
                         >
                           {PERIOD_OPTIONS.map((option) => (
-                            <option key={option.days} value={option.days}>
+                            <option key={option.ledgers} value={option.ledgers}>
                               {option.label}
                             </option>
                           ))}
