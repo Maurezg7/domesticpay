@@ -6,14 +6,15 @@
 # buys testnet USDC for the employer on the testnet DEX (the Circle faucet no longer
 # lists Stellar), registers the employment, has the worker accept it and deposits one salary.
 # PERIOD_LEDGERS (optional) sets the pay period; it defaults to the contract's minimum.
+# EMPLOYER_ID / WORKER_ID (optional) pick other stellar CLI identities (default: smoke-employer / smoke-worker).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 NET=(--network testnet)
 USDC_ASSET="USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
-EMPLOYER_ID="smoke-employer"
-WORKER_ID="smoke-worker"
+EMPLOYER_ID="${EMPLOYER_ID:-smoke-employer}"
+WORKER_ID="${WORKER_ID:-smoke-worker}"
 SALARY=1000000000 # 100 USDC (7 decimals)
 
 for id in "$EMPLOYER_ID" "$WORKER_ID"; do
