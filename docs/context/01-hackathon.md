@@ -40,9 +40,9 @@
 
 ## Checklist de entrega (resumen; el detalle está en la skill `hackathon-submission`)
 
-- [ ] Repo público, licencia (MIT o Apache-2.0), README en inglés.
-- [ ] Contract ID de testnet + link a stellar.expert.
-- [ ] 3+ hashes de transacciones reales de la demo (pago con split, adelanto, pago con repago automático).
-- [ ] Web desplegada (Vercel) con URL pública.
-- [ ] Video de 2–3 minutos.
-- [ ] BUIDL en DoraHacks completo, enviado antes del 29/12 17:00 ART.
+- [x] Repo público, licencia (MIT o Apache-2.0), README en inglés.
+- [x] Contract ID de testnet + link a stellar.expert.
+- [x] 3+ hashes de transacciones reales de la demo (pago con split, adelanto, pago con repago automático). Ver tabla en el README.
+- [x] Web desplegada (Vercel) con URL pública: https://domesticpay.vercel.app
+- [ ] Video de 2–3 minutos (grabado, 2:15; falta subirlo a YouTube y enlazarlo).
+- [ ] BUIDL en DoraHacks completo, enviado antes del 29/12 17:00 ART. Textos listos en `docs/submission/DORAHACKS.md`.
