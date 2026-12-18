@@ -1407,7 +1407,7 @@ export function EmployerPanel() {
                                   aria-live="polite"
                                   className="mt-3 text-sm text-tinta/60"
                                 >
-                                  Calculando vista previa…
+                                  Calculating preview…
                                 </p>
                               </div>
                             )}

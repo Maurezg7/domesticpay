@@ -38,7 +38,7 @@ export function SplitPreview({
     {
       key: "net",
       label: "Your worker receives",
-      hint: "Transferencia neta",
+      hint: "Net transfer to her wallet",
       amount: record.net,
       box: "border-tinta bg-tinta text-hueso",
       dot: "bg-hueso",
