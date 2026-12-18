@@ -22,6 +22,22 @@ export const CONTRACT_ERRORS: Record<number, string> = {
 const GENERIC_ERROR =
   "No pudimos completar la operación. Inténtalo de nuevo en unos minutos.";
 
+// The USDC Stellar Asset Contract reports its own `Error(Contract, #N)` codes, which collide
+// with ours (SAC #10 is an insufficient balance, not our AdvanceLimitExceeded). A failed
+// token transfer leaves these markers in the host's diagnostic log.
+const TOKEN_ERRORS: Record<number, string> = {
+  10: "No tienes USDC suficiente en tu billetera para esta operación.",
+  13: "La cuenta que recibe no tiene habilitado USDC (falta la trustline).",
+};
+
+function isTokenError(message: string): boolean {
+  return (
+    message.includes("resulting balance is not within the allowed range") ||
+    message.includes("trustline entry is missing") ||
+    /contract call failed[^\n]*\btransfer\b/.test(message)
+  );
+}
+
 /** Extracts the numeric contract error code from an RPC / SDK error, if present. */
 export function getContractErrorCode(error: unknown): number | null {
   const message = error instanceof Error ? error.message : String(error ?? "");
@@ -34,6 +50,10 @@ export function getContractErrorCode(error: unknown): number | null {
 /** Turns any thrown error into a readable Spanish message. */
 export function contractErrorMessage(error: unknown): string {
   const code = getContractErrorCode(error);
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (code !== null && isTokenError(message)) {
+    return TOKEN_ERRORS[code] ?? GENERIC_ERROR;
+  }
   if (code !== null && CONTRACT_ERRORS[code]) {
     return CONTRACT_ERRORS[code];
   }
