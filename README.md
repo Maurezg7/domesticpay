@@ -5,6 +5,8 @@ DomesticPay is a Soroban smart contract on Stellar where an employer pays a dome
 
 Built for **Stellar Hacks: Full Orbit** · Repository: https://github.com/Maurezg7/domesticpay
 
+**Live app (Stellar testnet):** https://domesticpay.vercel.app — employer dashboard at [`/employer`](https://domesticpay.vercel.app/employer) and worker app at [`/worker`](https://domesticpay.vercel.app/worker) (sign in with [Freighter](https://www.freighter.app/) on testnet). For a public credit passport read live from the contract, see [`/passport/GBVAZJ…CJUU`](https://domesticpay.vercel.app/passport/GBVAZJ6XD2UFN2ZAKHG6NCD5PDEPGKDM7WE4K33GA7NWI5SAE75YCJUU).
+
 ---
 
 ## The Problem
