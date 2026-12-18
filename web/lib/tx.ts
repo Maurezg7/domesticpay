@@ -16,6 +16,11 @@ import {
 
 export type TxStep = "preparing" | "signing" | "sending";
 
+/** An error whose message is already written for the person using the app. */
+export class UserFacingError extends Error {
+  override name = "UserFacingError";
+}
+
 export type AssembledTxLike = {
   result: unknown;
   simulation?: { error?: string };
@@ -162,6 +167,9 @@ export function shortAddress(address: string): string {
 }
 
 export function actionErrorMessage(error: unknown): string {
+  if (error instanceof UserFacingError) {
+    return error.message;
+  }
   if (getContractErrorCode(error) !== null) {
     return contractErrorMessage(error);
   }

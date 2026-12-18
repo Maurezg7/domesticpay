@@ -19,6 +19,13 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  turbopack: {
+    resolveAlias: {
+      // See lib/stubs/wallets-kit-modules.ts.
+      "@creit-tech/stellar-wallets-kit/modules/utils":
+        "./lib/stubs/wallets-kit-modules.ts",
+    },
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

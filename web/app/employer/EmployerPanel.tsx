@@ -1028,7 +1028,7 @@ export function EmployerPanel() {
                         onChange={(event) =>
                           setAddWorkerInput(event.target.value)
                         }
-                        placeholder="G... or https://…/worker?code=G..."
+                        placeholder="G… / C… or https://…/worker?code=…"
                         autoComplete="off"
                         spellCheck={false}
                         disabled={busy}

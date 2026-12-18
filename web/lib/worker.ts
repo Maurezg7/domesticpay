@@ -12,6 +12,7 @@ import {
   fetchWorkerHistory,
   getUsdcBalance,
 } from "./employer";
+import type { WorkerMethod } from "./passkey";
 import {
   createSigningClient,
   submitTx,
@@ -19,8 +20,8 @@ import {
   type TxStep,
 } from "./tx";
 
-// Worker app (Freighter version). Every number shown comes from the contract
-// (simulated getters) or from the token balance; nothing is computed here.
+// Worker app. Every number shown comes from the contract (simulated getters) or from the
+// token balance; nothing is computed here.
 
 export type EmployerLink = {
   employer: string;
@@ -110,106 +111,113 @@ export async function fetchWorkerOverview(
   };
 }
 
-export async function requestAdvance(
-  worker: string,
-  employer: string,
-  amount: bigint,
-  onStep: (step: TxStep) => void,
-): Promise<{ advance: Advance; hash: string }> {
-  const client = createSigningClient(worker);
-  const { value, hash } = await submitTx<Advance>(
-    client.request_advance({
-      worker,
-      employer,
-      amount,
-    }) as unknown as Promise<AssembledTxLike>,
-    worker,
-    onStep,
-  );
-  return { advance: value, hash };
-}
+/** Who is signed in to the worker app, and how she signs. */
+export type WorkerSession = {
+  kind: "wallet" | "passkey";
+  address: string;
+};
 
-export async function cancelAdvance(
-  worker: string,
-  employer: string,
+type WorkerCall = (args: Record<string, unknown>) => Promise<unknown>;
+
+/**
+ * Runs a worker call signed by her Freighter wallet (classic account) or by her passkey
+ * smart account (fee paid by the relayer). Either way the contract checks `worker.require_auth()`.
+ */
+async function asWorker(
+  session: WorkerSession,
+  method: WorkerMethod,
+  args: Record<string, unknown>,
   onStep: (step: TxStep) => void,
 ): Promise<{ hash: string }> {
-  const client = createSigningClient(worker);
-  const { hash } = await submitTx<void>(
-    client.cancel_advance({
-      worker,
-      employer,
-    }) as unknown as Promise<AssembledTxLike>,
-    worker,
+  if (session.kind === "passkey") {
+    const { invokeWithPasskey } = await import("./passkey");
+    return invokeWithPasskey(method, args, onStep);
+  }
+  const client = createSigningClient(session.address);
+  const call = (client as unknown as Record<WorkerMethod, WorkerCall>)[method];
+  const { hash } = await submitTx<unknown>(
+    call.call(client, args) as Promise<AssembledTxLike>,
+    session.address,
     onStep,
   );
   return { hash };
 }
 
-export async function setEmergencyRatio(
-  worker: string,
+export function requestAdvance(
+  session: WorkerSession,
+  employer: string,
+  amount: bigint,
+  onStep: (step: TxStep) => void,
+): Promise<{ hash: string }> {
+  return asWorker(
+    session,
+    "request_advance",
+    { worker: session.address, employer, amount },
+    onStep,
+  );
+}
+
+export function cancelAdvance(
+  session: WorkerSession,
+  employer: string,
+  onStep: (step: TxStep) => void,
+): Promise<{ hash: string }> {
+  return asWorker(
+    session,
+    "cancel_advance",
+    { worker: session.address, employer },
+    onStep,
+  );
+}
+
+export function setEmergencyRatio(
+  session: WorkerSession,
   ratioBps: number,
   onStep: (step: TxStep) => void,
 ): Promise<{ hash: string }> {
-  const client = createSigningClient(worker);
-  const { hash } = await submitTx<void>(
-    client.set_emergency_fund_ratio({
-      worker,
-      ratio_bps: ratioBps,
-    }) as unknown as Promise<AssembledTxLike>,
-    worker,
+  return asWorker(
+    session,
+    "set_emergency_fund_ratio",
+    { worker: session.address, ratio_bps: ratioBps },
     onStep,
   );
-  return { hash };
 }
 
-export async function withdrawEmergency(
-  worker: string,
+export function withdrawEmergency(
+  session: WorkerSession,
   amount: bigint,
   onStep: (step: TxStep) => void,
-): Promise<{ remaining: bigint; hash: string }> {
-  const client = createSigningClient(worker);
-  const { value, hash } = await submitTx<bigint>(
-    client.withdraw_emergency({
-      worker,
-      amount,
-    }) as unknown as Promise<AssembledTxLike>,
-    worker,
+): Promise<{ hash: string }> {
+  return asWorker(
+    session,
+    "withdraw_emergency",
+    { worker: session.address, amount },
     onStep,
   );
-  return { remaining: BigInt(value ?? 0), hash };
 }
 
-export async function acceptEmployment(
-  worker: string,
+export function acceptEmployment(
+  session: WorkerSession,
   employer: string,
   onStep: (step: TxStep) => void,
 ): Promise<{ hash: string }> {
-  const client = createSigningClient(worker);
-  const { hash } = await submitTx<void>(
-    client.accept_employment({
-      worker,
-      employer,
-    }) as unknown as Promise<AssembledTxLike>,
-    worker,
+  return asWorker(
+    session,
+    "accept_employment",
+    { worker: session.address, employer },
     onStep,
   );
-  return { hash };
 }
 
-export async function declineEmployment(
-  worker: string,
+export function declineEmployment(
+  session: WorkerSession,
   employer: string,
   onStep: (step: TxStep) => void,
 ): Promise<{ hash: string }> {
-  const client = createSigningClient(worker);
-  const { hash } = await submitTx<void>(
-    client.decline_employment({
-      worker,
-      employer,
-    }) as unknown as Promise<AssembledTxLike>,
-    worker,
+  return asWorker(
+    session,
+    "decline_employment",
+    { worker: session.address, employer },
     onStep,
   );
-  return { hash };
 }

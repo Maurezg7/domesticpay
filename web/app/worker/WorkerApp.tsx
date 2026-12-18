@@ -4,7 +4,14 @@ import Image from "next/image";
 import { AppStage } from "@/components/app-stage";
 import { BrandMark } from "@/components/brand-mark";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { Advance, PaymentRecord } from "domesticpay";
 import { AnimatedAmount, AnimeReveal, FundTile } from "@/components/anime";
 import { CopyButton } from "@/components/copy-button";
@@ -21,8 +28,15 @@ import {
   stroopsToUsdc,
   usdcToStroops,
 } from "@/lib/format";
-import { isValidStellarAddress } from "@/lib/contract";
+import { PASSKEYS_CONFIGURED, isValidStellarAddress } from "@/lib/contract";
 import { connectWallet, disconnectWallet, restoreWallet } from "@/lib/wallet";
+import {
+  connectPasskeyAccount,
+  createPasskeyAccount,
+  disconnectPasskeyAccount,
+  passkeysSupported,
+  restorePasskeyAccount,
+} from "@/lib/passkey";
 import {
   acceptEmployment,
   cancelAdvance,
@@ -34,6 +48,7 @@ import {
   type EmployerLink,
   type EmploymentOffer,
   type WorkerOverview,
+  type WorkerSession,
 } from "@/lib/worker";
 
 type ActionKind =
@@ -43,11 +58,50 @@ type ActionState =
   | { kind: ActionKind; phase: "done"; title: string; hash: string }
   | { kind: ActionKind; phase: "error"; message: string };
 
-const STEP_LABEL: Record<TxStep, string> = {
-  preparing: "Preparing the operation…",
-  signing: "Sign in your wallet…",
-  sending: "Sending to the network…",
+type SignInKind = WorkerSession["kind"];
+type SignInMethod = "create" | "passkey" | "wallet";
+
+const STEP_LABEL: Record<SignInKind, Record<TxStep, string>> = {
+  wallet: {
+    preparing: "Preparing the operation…",
+    signing: "Sign in your wallet…",
+    sending: "Sending to the network…",
+  },
+  passkey: {
+    preparing: "Preparing the operation…",
+    signing: "Confirm with your fingerprint, face or screen lock…",
+    sending: "Sending to the network. DomesticPay pays the fee…",
+  },
 };
+
+/** How the signed-in worker signs; picks the step labels. */
+const SignInKindContext = createContext<SignInKind>("wallet");
+
+// The last sign-in method, so a reload restores the right session without asking.
+const SIGN_IN_KEY = "domesticpay:worker-sign-in";
+
+function rememberSignIn(kind: SignInKind | null): void {
+  try {
+    if (kind) localStorage.setItem(SIGN_IN_KEY, kind);
+    else localStorage.removeItem(SIGN_IN_KEY);
+  } catch {
+    // Private mode: the worker signs in again next time.
+  }
+}
+
+function lastSignIn(): SignInKind | null {
+  try {
+    const value = localStorage.getItem(SIGN_IN_KEY);
+    return value === "passkey" || value === "wallet" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function asSession(kind: SignInKind) {
+  return (address: string | null): WorkerSession | null =>
+    address ? { kind, address } : null;
+}
 
 const STROOPS_PER_CENT = 100_000n;
 const REFRESH_MS = 15_000;
@@ -94,6 +148,7 @@ function ActionFeedback({
   state: ActionState | null;
   kind: ActionKind;
 }) {
+  const labels = STEP_LABEL[useContext(SignInKindContext)];
   if (!state || state.kind !== kind) return null;
   if (state.phase === "busy") {
     return (
@@ -106,7 +161,7 @@ function ActionFeedback({
           aria-hidden="true"
           className="h-2.5 w-2.5 animate-pulse rounded-full bg-coral"
         />
-        {STEP_LABEL[state.step]}
+        {labels[state.step]}
       </p>
     );
   }
@@ -142,13 +197,16 @@ function ActionFeedback({
 }
 
 export function WorkerApp() {
-  const [address, setAddress] = useState<string | null>(null);
+  const [session, setSession] = useState<WorkerSession | null>(null);
   const [restoring, setRestoring] = useState(true);
-  const [connecting, setConnecting] = useState(false);
+  const [passkeys, setPasskeys] = useState(false);
+  const [connecting, setConnecting] = useState<SignInMethod | null>(null);
+  const [passkeyCreated, setPasskeyCreated] = useState(false);
   const [connectError, setConnectError] = useState<string | null>(null);
   const [overview, setOverview] = useState<WorkerOverview | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [action, setAction] = useState<ActionState | null>(null);
+  const sessionAddress = session?.address ?? null;
   const busy = action?.phase === "busy";
   const busyRef = useRef(false);
   useEffect(() => {
@@ -167,12 +225,17 @@ export function WorkerApp() {
 
   useEffect(() => {
     let cancelled = false;
-    restoreWallet().then((restored) => {
+    const restore =
+      lastSignIn() === "passkey"
+        ? restorePasskeyAccount().then(asSession("passkey"))
+        : restoreWallet().then(asSession("wallet"));
+    void restore.then((restored) => {
       if (cancelled) return;
+      setPasskeys(passkeysSupported());
       setRestoring(false);
       if (restored) {
-        setAddress(restored);
-        void load(restored);
+        setSession(restored);
+        void load(restored.address);
       }
     });
     return () => {
@@ -182,31 +245,44 @@ export function WorkerApp() {
 
   // Keep balances fresh while the app is open (payments arrive from the employer).
   useEffect(() => {
-    if (!address) return;
+    if (!sessionAddress) return;
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible" && !busyRef.current)
-        void load(address);
+        void load(sessionAddress);
     }, REFRESH_MS);
     return () => window.clearInterval(id);
-  }, [address, load]);
+  }, [sessionAddress, load]);
 
-  const onConnect = async () => {
-    setConnecting(true);
+  const signIn = async (method: SignInMethod) => {
+    setConnecting(method);
+    setPasskeyCreated(false);
     setConnectError(null);
     try {
-      const connected = await connectWallet();
-      setAddress(connected);
-      await load(connected);
+      const next: WorkerSession =
+        method === "wallet"
+          ? { kind: "wallet", address: await connectWallet() }
+          : {
+              kind: "passkey",
+              address:
+                method === "create"
+                  ? await createPasskeyAccount(() => setPasskeyCreated(true))
+                  : await connectPasskeyAccount(),
+            };
+      rememberSignIn(next.kind);
+      setSession(next);
+      await load(next.address);
     } catch (error) {
       setConnectError(actionErrorMessage(error));
     } finally {
-      setConnecting(false);
+      setConnecting(null);
     }
   };
 
   const onDisconnect = async () => {
-    await disconnectWallet();
-    setAddress(null);
+    if (session?.kind === "passkey") await disconnectPasskeyAccount();
+    else await disconnectWallet();
+    rememberSignIn(null);
+    setSession(null);
     setOverview(null);
     setAction(null);
   };
@@ -216,14 +292,14 @@ export function WorkerApp() {
     title: string,
     fn: (onStep: (s: TxStep) => void) => Promise<{ hash: string }>,
   ) => {
-    if (!address) return;
+    if (!sessionAddress) return;
     setAction({ kind, phase: "busy", step: "preparing" });
     try {
       const { hash } = await fn((step) =>
         setAction({ kind, phase: "busy", step }),
       );
       setAction({ kind, phase: "done", title, hash });
-      await load(address);
+      await load(sessionAddress);
     } catch (error) {
       setAction({ kind, phase: "error", message: actionErrorMessage(error) });
     }
@@ -241,46 +317,16 @@ export function WorkerApp() {
     );
   }
 
-  if (!address) {
+  if (!session) {
     return (
       <main className="dp-shell grid flex-1 items-center gap-8 py-12 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:gap-16">
-        <div className={`${CARD} mx-auto w-full max-w-md text-center md:mx-0 md:justify-self-end`}>
-          <Image
-            src="/brand/mark-3d-480.webp"
-            alt=""
-            width={480}
-            height={480}
-            priority
-            className="mx-auto h-28 w-28 mix-blend-multiply"
-          />
-          <h1 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight text-ink">
-            Your salary, your savings, your history.
-          </h1>
-          <p className="mt-3 text-base leading-relaxed text-ink/70">
-            See what you earned, look after your emergency fund and request an
-            interest-free advance when you need one.
-          </p>
-          <button
-            type="button"
-            onClick={onConnect}
-            disabled={connecting}
-            className={`${BIG_BUTTON} mt-7`}
-          >
-            {connecting ? "Connecting…" : "Sign in with my wallet"}
-          </button>
-          <p className="mt-3 text-xs text-ink/55">
-            Use Freighter on the test network (testnet). Soon you will sign in
-            with your fingerprint.
-          </p>
-          {connectError && (
-            <p
-              role="alert"
-              className="mt-4 rounded-2xl border border-coral/40 bg-coral/10 px-4 py-3 text-sm text-ink"
-            >
-              {connectError}
-            </p>
-          )}
-        </div>
+        <SignInCard
+          passkeys={passkeys}
+          connecting={connecting}
+          passkeyCreated={passkeyCreated}
+          error={connectError}
+          onSignIn={(method) => void signIn(method)}
+        />
         <AppStage
           variant="wallet"
           className="hidden w-full max-w-[44rem] justify-self-center md:block lg:min-h-[38rem] 2xl:min-h-[42rem]"
@@ -289,126 +335,275 @@ export function WorkerApp() {
     );
   }
 
+  const address = session.address;
   return (
-    <main className="dp-shell flex-1 pb-16 pt-6">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-ink/60">
-          Hi 👋{" "}
-          <span className="dp-tnum text-ink">{shortAddress(address)}</span>
-        </p>
-        <button
-          type="button"
-          onClick={onDisconnect}
-          className="text-sm font-semibold text-ink/60 underline-offset-4 hover:text-coral hover:underline"
-        >
-          Sign out
-        </button>
-      </div>
+    <SignInKindContext.Provider value={session.kind}>
+      <main className="dp-shell flex-1 pb-16 pt-6">
+        <div className="flex items-center justify-between gap-3">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-ink/60">
+            <span>
+              Hi 👋{" "}
+              <span className="dp-tnum text-ink">{shortAddress(address)}</span>
+            </span>
+            <span className="rounded-full border border-ink/15 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-ink/70">
+              {session.kind === "passkey" ? "Passkey account" : "Freighter"}
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={onDisconnect}
+            className="text-sm font-semibold text-ink/60 underline-offset-4 hover:text-coral hover:underline"
+          >
+            Sign out
+          </button>
+        </div>
 
-      {loadError && !overview && (
-        <div
+        {/* Answering the last offer removes its section, so its confirmation moves up here. */}
+        {overview &&
+          overview.offers.length === 0 &&
+          (action?.kind === "accept" || action?.kind === "decline") && (
+            <ActionFeedback state={action} kind={action.kind} />
+          )}
+
+        {loadError && !overview && (
+          <div
+            role="alert"
+            className="mt-4 rounded-2xl border border-coral/40 bg-coral/10 px-4 py-3 text-sm text-ink"
+          >
+            {loadError}{" "}
+            <button
+              type="button"
+              className="font-bold underline"
+              onClick={() => void load(address)}
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        {!overview && !loadError && (
+          <div
+            aria-busy="true"
+            className="mt-4 space-y-4 md:grid md:grid-cols-2 md:gap-6 md:space-y-0 xl:grid-cols-3"
+          >
+            <div className="h-44 animate-pulse rounded-3xl bg-ink/80" />
+            <div className="h-24 animate-pulse rounded-3xl bg-mist/70" />
+            <div className="h-56 animate-pulse rounded-3xl bg-mist/50" />
+          </div>
+        )}
+
+        {overview && <StatsBand overview={overview} />}
+
+        {overview && (
+          <div className="mt-4 space-y-5 md:grid md:grid-cols-2 md:items-start md:gap-6 md:space-y-0 xl:grid-cols-3">
+            <div className="space-y-5 md:row-span-2 xl:row-span-1">
+              {overview.offers.length > 0 && (
+                <OffersSection
+                  offers={overview.offers}
+                  busy={busy}
+                  action={action}
+                  onAccept={(employer) =>
+                    run(
+                      "accept",
+                      "You accepted the employment. From their next payment on, it counts toward your history.",
+                      (s) => acceptEmployment(session, employer, s),
+                    )
+                  }
+                  onDecline={(employer) =>
+                    run("decline", "You declined the offer.", (s) =>
+                      declineEmployment(session, employer, s),
+                    )
+                  }
+                />
+              )}
+              <ScoreCard overview={overview} address={address} />
+              <Balances overview={overview} />
+              <PayCode address={address} />
+            </div>
+            <div className="space-y-5">
+              {overview.employers.length === 0 && overview.offers.length === 0 ? (
+                <EmptyState />
+              ) : (
+                <AdvanceSection
+                  employers={overview.employers}
+                  busy={busy}
+                  action={action}
+                  onRequest={(employer, amount) =>
+                    run(
+                      "advance",
+                      "Request sent. Your employer needs to approve it.",
+                      (s) => requestAdvance(session, employer, amount, s),
+                    )
+                  }
+                  onCancel={(employer) =>
+                    run("cancel", "You cancelled the advance request.", (s) =>
+                      cancelAdvance(session, employer, s),
+                    )
+                  }
+                />
+              )}
+              <SavingsSection
+                overview={overview}
+                busy={busy}
+                action={action}
+                onRatio={(bps) =>
+                  run(
+                    "ratio",
+                    `From your next salary on, ${formatBps(bps)} is saved.`,
+                    (s) => setEmergencyRatio(session, bps, s),
+                  )
+                }
+                onWithdraw={(amount) =>
+                  run(
+                    "withdraw",
+                    `You withdrew ${stroopsToUsdc(amount)} USDC to your account.`,
+                    (s) => withdrawEmergency(session, amount, s),
+                  )
+                }
+              />
+            </div>
+            <div className="space-y-5 md:col-start-2 xl:col-start-3 xl:row-start-1">
+              <PaymentsSection history={overview.history} />
+              <ShareSection address={address} />
+            </div>
+          </div>
+        )}
+      </main>
+    </SignInKindContext.Provider>
+  );
+}
+
+function PasskeyIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+    >
+      <path d="M12 11.5v2.5a6.5 6.5 0 0 1-1.3 3.9" />
+      <path d="M8.6 9.6a3.4 3.4 0 0 1 6.8 0V12a10 10 0 0 1-.8 3.9" />
+      <path d="M5.8 8.6a6.6 6.6 0 0 1 12.4 1.6V12a13 13 0 0 1-.5 3.6" />
+      <path d="M5.4 12.2v.8a9.4 9.4 0 0 1-1 4.2" />
+      <path d="M7.4 4.6A9.3 9.3 0 0 1 20.6 10" />
+    </svg>
+  );
+}
+
+function SignInCard({
+  passkeys,
+  connecting,
+  passkeyCreated,
+  error,
+  onSignIn,
+}: {
+  passkeys: boolean;
+  connecting: SignInMethod | null;
+  passkeyCreated: boolean;
+  error: string | null;
+  onSignIn: (method: SignInMethod) => void;
+}) {
+  const busy = connecting !== null;
+  return (
+    <div
+      className={`${CARD} mx-auto w-full max-w-md text-center md:mx-0 md:justify-self-end`}
+    >
+      <Image
+        src="/brand/mark-3d-480.webp"
+        alt=""
+        width={480}
+        height={480}
+        priority
+        className="mx-auto h-28 w-28 mix-blend-multiply"
+      />
+      <h1 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight text-ink">
+        Your salary, your savings, your history.
+      </h1>
+      <p className="mt-3 text-base leading-relaxed text-ink/70">
+        See what you earned, look after your emergency fund and request an
+        interest-free advance when you need one.
+      </p>
+      {passkeys ? (
+        <>
+          <button
+            type="button"
+            onClick={() => onSignIn("create")}
+            disabled={busy}
+            className={`${BIG_BUTTON} mt-7`}
+          >
+            <PasskeyIcon />
+            {connecting === "create"
+              ? passkeyCreated
+                ? "Setting up your account…"
+                : "Creating your passkey…"
+              : "Create my account"}
+          </button>
+          <button
+            type="button"
+            onClick={() => onSignIn("passkey")}
+            disabled={busy}
+            className={`${DARK_BUTTON} mt-3`}
+          >
+            {connecting === "passkey"
+              ? "Waiting for your passkey…"
+              : "I already have an account"}
+          </button>
+          <p className="mt-3 text-xs leading-relaxed text-ink/55">
+            Your fingerprint, face or screen lock is your key: no seed phrase to
+            write down. DomesticPay pays the network fees. Test network
+            (testnet).
+          </p>
+          {connecting === "create" && passkeyCreated && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="mt-3 text-sm font-semibold text-ink/70"
+            >
+              Passkey saved. Creating your account on Stellar, this takes a few
+              seconds…
+            </p>
+          )}
+          <div className="mt-6 border-t border-mist pt-4">
+            <button
+              type="button"
+              onClick={() => onSignIn("wallet")}
+              disabled={busy}
+              className="min-h-11 text-sm font-semibold text-ink/65 underline-offset-4 hover:text-coral hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {connecting === "wallet"
+                ? "Connecting…"
+                : "Use a Stellar wallet (Freighter) instead"}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={() => onSignIn("wallet")}
+            disabled={busy}
+            className={`${BIG_BUTTON} mt-7`}
+          >
+            {connecting === "wallet" ? "Connecting…" : "Sign in with my wallet"}
+          </button>
+          <p className="mt-3 text-xs text-ink/55">
+            Use Freighter on the test network (testnet).
+            {PASSKEYS_CONFIGURED && " This browser cannot use passkeys."}
+          </p>
+        </>
+      )}
+      {error && (
+        <p
           role="alert"
           className="mt-4 rounded-2xl border border-coral/40 bg-coral/10 px-4 py-3 text-sm text-ink"
         >
-          {loadError}{" "}
-          <button
-            type="button"
-            className="font-bold underline"
-            onClick={() => void load(address)}
-          >
-            Try again
-          </button>
-        </div>
+          {error}
+        </p>
       )}
-
-      {!overview && !loadError && (
-        <div
-          aria-busy="true"
-          className="mt-4 space-y-4 md:grid md:grid-cols-2 md:gap-6 md:space-y-0 xl:grid-cols-3"
-        >
-          <div className="h-44 animate-pulse rounded-3xl bg-ink/80" />
-          <div className="h-24 animate-pulse rounded-3xl bg-mist/70" />
-          <div className="h-56 animate-pulse rounded-3xl bg-mist/50" />
-        </div>
-      )}
-
-      {overview && <StatsBand overview={overview} />}
-
-      {overview && (
-        <div className="mt-4 space-y-5 md:grid md:grid-cols-2 md:items-start md:gap-6 md:space-y-0 xl:grid-cols-3">
-          <div className="space-y-5 md:row-span-2 xl:row-span-1">
-            {overview.offers.length > 0 && (
-              <OffersSection
-                offers={overview.offers}
-                busy={busy}
-                action={action}
-                onAccept={(employer) =>
-                  run(
-                    "accept",
-                    "You accepted the employment. From their next payment on, it counts toward your history.",
-                    (s) => acceptEmployment(address, employer, s),
-                  )
-                }
-                onDecline={(employer) =>
-                  run("decline", "You declined the offer.", (s) =>
-                    declineEmployment(address, employer, s),
-                  )
-                }
-              />
-            )}
-            <ScoreCard overview={overview} address={address} />
-            <Balances overview={overview} />
-            <PayCode address={address} />
-          </div>
-          <div className="space-y-5">
-            {overview.employers.length === 0 && overview.offers.length === 0 ? (
-              <EmptyState />
-            ) : (
-              <AdvanceSection
-                employers={overview.employers}
-                busy={busy}
-                action={action}
-                onRequest={(employer, amount) =>
-                  run(
-                    "advance",
-                    "Request sent. Your employer needs to approve it.",
-                    (s) => requestAdvance(address, employer, amount, s),
-                  )
-                }
-                onCancel={(employer) =>
-                  run("cancel", "You cancelled the advance request.", (s) =>
-                    cancelAdvance(address, employer, s),
-                  )
-                }
-              />
-            )}
-            <SavingsSection
-              overview={overview}
-              busy={busy}
-              action={action}
-              onRatio={(bps) =>
-                run(
-                  "ratio",
-                  `From your next salary on, ${formatBps(bps)} is saved.`,
-                  (s) => setEmergencyRatio(address, bps, s),
-                )
-              }
-              onWithdraw={(amount) =>
-                run(
-                  "withdraw",
-                  `You withdrew ${stroopsToUsdc(amount)} USDC to your wallet.`,
-                  (s) => withdrawEmergency(address, amount, s),
-                )
-              }
-            />
-          </div>
-          <div className="space-y-5 md:col-start-2 xl:col-start-3 xl:row-start-1">
-            <PaymentsSection history={overview.history} />
-            <ShareSection address={address} />
-          </div>
-        </div>
-      )}
-    </main>
+    </div>
   );
 }
 
@@ -546,7 +741,7 @@ function Balances({ overview }: { overview: WorkerOverview }) {
       <div className="rounded-3xl border border-mist bg-white p-4">
         <p className="text-xs font-semibold text-ink/60">Available</p>
         <LiveAmount stroops={overview.wallet} />
-        <p className="mt-1 text-[11px] text-ink/50">In your wallet</p>
+        <p className="mt-1 text-[11px] text-ink/50">In your account</p>
       </div>
       <FundTile
         className="rounded-3xl border border-success/30 bg-success/10 p-4"

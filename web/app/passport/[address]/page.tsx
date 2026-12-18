@@ -72,7 +72,7 @@ async function loadProfile(address: string): Promise<LoadResult> {
     return {
       ok: false,
       error:
-        "That address is not valid. It must start with G and be 56 characters long.",
+        "That address is not valid. It must start with G or C and be 56 characters long.",
     };
   }
   try {

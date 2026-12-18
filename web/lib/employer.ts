@@ -4,6 +4,7 @@ import {
   BASE_FEE,
   Contract,
   TransactionBuilder,
+  contract,
   rpc,
   scValToNative,
 } from "domesticpay";
@@ -175,7 +176,8 @@ export async function getUsdcBalance(address: string): Promise<bigint> {
   if (!USDC_CONTRACT_ID || !isValidStellarAddress(address)) return 0n;
   const server = new rpc.Server(RPC_URL);
   const token = new Contract(USDC_CONTRACT_ID);
-  const account = new Account(address, "0");
+  // Any source works for a read-only simulation; a smart account (`C…`) cannot be one.
+  const account = new Account(contract.NULL_ACCOUNT, "0");
   const tx = new TransactionBuilder(account, {
     fee: BASE_FEE,
     networkPassphrase: NETWORK_PASSPHRASE,
