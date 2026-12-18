@@ -88,6 +88,19 @@ Every link below goes to a transaction on the deployed contract, from the employ
 
 The worker in this run is [`GBVAZJ…CJUU`](https://domesticpay.vercel.app/passport/GBVAZJ6XD2UFN2ZAKHG6NCD5PDEPGKDM7WE4K33GA7NWI5SAE75YCJUU), currently at **662 / tier B**. These transactions were signed with the Stellar CLI. In the web app, Freighter signs the same contract calls.
 
+### Recorded passkey run (worker without a wallet)
+
+The worker [`CCZ4W7…RUJW`](https://stellar.expert/explorer/testnet/contract/CCZ4W7ZI2WDZKYT5W4FOSU5HHMEDWROB6PT4BAKF3ZZDC5RQXDTURUJW) is a smart account whose only signer is a passkey. She never held XLM or a trustline: every worker call below was signed with WebAuthn, and the `/api/send` relay paid the fee.
+
+| Step | Signed by | Result | Transaction |
+|---|---|---|---|
+| Account created | passkey + relay | Smart account deployed in ~15 s | [`78927d50…`](https://stellar.expert/explorer/testnet/tx/78927d50f5a21d760b1ddf70d80c197e4dce84788953defabf056165f885672d) |
+| Worker asks for an advance | passkey + relay | 1 USDC requested | [`4df85c8e…`](https://stellar.expert/explorer/testnet/tx/4df85c8ed63dc78508ccb16a5bb4eda474ca8e51d5fe4a58f60c8d1dedeafc40) |
+| Employer approves | employer | 1 USDC employer → `C…` account | [`083fdbb7…`](https://stellar.expert/explorer/testnet/tx/083fdbb7c5eb042c0a3b24bb7be206e3fc9e30da4ca598f295a1455828fc4a01) |
+| Next salary repays it | employer | 5 = **1 repaid** + 0.60 fund + 3.40 net | [`21dd49eb…`](https://stellar.expert/explorer/testnet/tx/21dd49ebeb4b4c85d205e0ed237281989ab87f0e3ed010b884f4af0bf36f83cd) |
+
+Accepting the offer, changing the savings rate and withdrawing from the emergency fund were also signed with the passkey; all appear on the account page.
+
 ---
 
 ## Screenshots
