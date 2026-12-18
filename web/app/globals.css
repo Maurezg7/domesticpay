@@ -906,3 +906,32 @@ h3 {
   .dp-orbit-rig { transition: none; }
   .dp-orbit-spin { animation: none; }
 }
+
+/* Employer dashboard on wide monitors: actions on the left, history pinned on the right. */
+@media (min-width: 1536px) {
+  .dp-payroll-main > * {
+    grid-column: 1;
+  }
+  .dp-payroll-main > .dp-payroll-history {
+    grid-column: 2;
+    grid-row: 1 / span 8;
+    position: sticky;
+    top: 7rem;
+    max-height: calc(100svh - 8rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+.dp-stat-tile {
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms ease;
+}
+.dp-stat-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px -16px rgb(11 22 38 / 0.35);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dp-stat-tile { transition: none; }
+  .dp-stat-tile:hover { transform: none; }
+}

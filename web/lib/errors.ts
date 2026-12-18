@@ -30,8 +30,12 @@ const TOKEN_ERRORS: Record<number, string> = {
   13: "The receiving account cannot hold USDC yet (missing trustline).",
 };
 
+/** Appended by lib/tx.ts when the failing contract is not DomesticPay (the USDC token). */
+export const FOREIGN_CONTRACT_ERROR = "[foreign-contract-error]";
+
 function isTokenError(message: string): boolean {
   return (
+    message.includes(FOREIGN_CONTRACT_ERROR) ||
     message.includes("resulting balance is not within the allowed range") ||
     message.includes("trustline entry is missing") ||
     /contract call failed[^\n]*\btransfer\b/.test(message)

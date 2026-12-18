@@ -1,11 +1,15 @@
-import { Client } from "domesticpay";
+import { Client, StrKey, type xdr } from "domesticpay";
 import { CONTRACT_ID, NETWORK, NETWORK_PASSPHRASE, RPC_URL } from "./contract";
 import {
   isUserRejection,
   signAuthEntryWithWallet,
   signTransactionWithWallet,
 } from "./wallet";
-import { contractErrorMessage, getContractErrorCode } from "./errors";
+import {
+  FOREIGN_CONTRACT_ERROR,
+  contractErrorMessage,
+  getContractErrorCode,
+} from "./errors";
 
 // Shared signing flow for every wallet action (employer and worker):
 // simulate -> surface contract errors -> sign in the wallet -> send.
@@ -32,12 +36,43 @@ export type AssembledTxLike = {
   }>;
 };
 
+type DiagnosticEventLike = {
+  event: () => {
+    contractId: () => Buffer | null | undefined;
+    body: () => { v0: () => { topics: () => xdr.ScVal[] } };
+  };
+};
+
+/**
+ * The RPC error string is only "HostError: Error(Contract, #N)", and the USDC token's
+ * codes collide with ours. The first "error" diagnostic event names the contract that
+ * actually failed.
+ */
+function failingContract(events: unknown): string | null {
+  if (!Array.isArray(events)) return null;
+  for (const item of events as DiagnosticEventLike[]) {
+    try {
+      const event = item.event();
+      const topics = event.body().v0().topics();
+      const first = topics[0];
+      if (first?.switch().name !== "scvSymbol" || first.sym().toString() !== "error") continue;
+      const id = event.contractId();
+      return id ? StrKey.encodeContract(id) : null;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
 export function throwIfSimulationError(assembled: { simulation?: unknown }): void {
   const simulation = assembled.simulation;
   if (simulation && typeof simulation === "object") {
-    const error = (simulation as { error?: unknown }).error;
+    const { error, events } = simulation as { error?: unknown; events?: unknown };
     if (typeof error === "string" && error) {
-      throw new Error(error);
+      const origin = failingContract(events);
+      const foreign = origin !== null && origin !== CONTRACT_ID;
+      throw new Error(foreign ? `${error} ${FOREIGN_CONTRACT_ERROR}` : error);
     }
   }
 }

@@ -332,6 +332,8 @@ export function WorkerApp() {
         </div>
       )}
 
+      {overview && <StatsBand overview={overview} />}
+
       {overview && (
         <div className="mt-4 space-y-5 md:grid md:grid-cols-2 md:items-start md:gap-6 md:space-y-0 xl:grid-cols-3">
           <div className="space-y-5 md:row-span-2 xl:row-span-1">
@@ -430,7 +432,7 @@ function ScoreCard({
         </p>
         <Link
           href={`/passport/${address}`}
-          className="text-xs font-semibold text-coral-ink underline-offset-4 hover:underline"
+          className="text-xs font-semibold text-coral underline-offset-4 hover:underline"
         >
           See my passport →
         </Link>
@@ -456,7 +458,76 @@ function ScoreCard({
           ? "Your score appears with your first recorded salary."
           : `${profile.on_time_deposits} of ${profile.total_deposits} payments on time.`}
       </p>
+      {!isNew && (
+        <ul aria-label="Score pillars" className="mt-5 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-bone/10 pt-4">
+          {[
+            { label: "Punctuality", bps: profile.punctuality_bps, tone: "bg-bone" },
+            { label: "Tenure", bps: profile.tenure_bps, tone: "bg-bone/55" },
+            { label: "Repayment", bps: profile.repayment_bps, tone: "bg-coral" },
+            { label: "Savings", bps: profile.savings_bps, tone: "bg-success" },
+          ].map((pillar) => {
+            const pct = Math.round(Math.max(0, Math.min(10_000, Number(pillar.bps))) / 100);
+            return (
+              <li key={pillar.label}>
+                <div className="flex items-center justify-between text-[11px] font-semibold text-bone/70">
+                  <span>{pillar.label}</span>
+                  <span className="dp-tnum text-bone">{pct}%</span>
+                </div>
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-bone/10">
+                  <div className={`dp-pillar-fill h-full rounded-full ${pillar.tone}`} style={{ width: `${pct}%` }} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
+  );
+}
+
+/** Wide screens: the history at a glance, every number read from get_credit_profile. */
+function StatsBand({ overview }: { overview: WorkerOverview }) {
+  const { profile } = overview;
+  const stats = [
+    {
+      label: "Total earned",
+      value: <Amount stroops={BigInt(profile.total_income)} className="text-ink" />,
+      hint: `${profile.total_deposits} recorded ${profile.total_deposits === 1 ? "salary" : "salaries"}`,
+    },
+    {
+      label: "Average salary",
+      value: <Amount stroops={BigInt(profile.avg_income)} className="text-ink" />,
+      hint: "per payment",
+    },
+    {
+      label: "On time",
+      value: `${profile.on_time_deposits} of ${profile.total_deposits}`,
+      hint: "payments",
+    },
+    {
+      label: "Advances repaid",
+      value: `${profile.advances_repaid} of ${profile.advances_taken}`,
+      hint: profile.advances_taken === 0 ? "none taken yet" : "interest-free",
+    },
+  ];
+  return (
+    <dl
+      aria-label="Your history at a glance"
+      className="mt-4 hidden gap-4 lg:grid lg:grid-cols-4"
+    >
+      {stats.map((stat) => (
+        <div
+          key={stat.label}
+          className="dp-stat-tile rounded-3xl border border-mist bg-white px-5 py-4 dp-shadow-layered"
+        >
+          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/50">
+            {stat.label}
+          </dt>
+          <dd className="dp-tnum mt-1.5 text-2xl font-extrabold text-ink">{stat.value}</dd>
+          <dd className="mt-0.5 text-xs text-ink/55">{stat.hint}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -709,7 +780,7 @@ function AdvanceSection({
       {status === "pending" && link.advance && (
         <div className="mt-4 rounded-2xl border border-warning/30 bg-warning/10 p-4">
           <p className="text-sm font-bold text-ink">
-            Pediste <Amount stroops={BigInt(link.advance.amount)} />
+            You requested <Amount stroops={BigInt(link.advance.amount)} />
           </p>
           <p className="mt-1 text-sm text-ink/70">
             Your employer needs to approve it.
@@ -833,7 +904,7 @@ function SavingsSection({
           {formatBps(ratio)}
         </span>
         <span className="text-xs text-ink/55">
-          Entre {formatBps(config.min_ratio_bps)} y{" "}
+          Between {formatBps(config.min_ratio_bps)} and{" "}
           {formatBps(config.max_ratio_bps)}
         </span>
       </div>
@@ -945,7 +1016,7 @@ function PaymentsSection({ history }: { history: PaymentRecord[] }) {
                     stroops={BigInt(record.net)}
                     className="text-2xl font-extrabold text-ink"
                   />
-                  <span className="ml-2 text-xs text-ink/55">recibiste</span>
+                  <span className="ml-2 text-xs text-ink/55">received</span>
                 </p>
                 <dl className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
                   <div>

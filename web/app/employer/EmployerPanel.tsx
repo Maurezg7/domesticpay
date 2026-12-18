@@ -274,6 +274,21 @@ export function EmployerPanel() {
 
   const busy = actionKind !== null;
 
+  // Counts of on-chain state for the workers saved on this device (no amounts derived).
+  const payrollStats = useMemo(() => {
+    let active = 0;
+    let awaiting = 0;
+    let requests = 0;
+    for (const worker of workerAddresses) {
+      const info = workers[worker];
+      const employment = info?.employment;
+      if (employment?.active && employment.accepted) active += 1;
+      if (employment?.active && !employment.accepted) awaiting += 1;
+      if (info?.advance?.status.tag === "Requested") requests += 1;
+    }
+    return { active, awaiting, requests };
+  }, [workerAddresses, workers]);
+
   const refreshBalance = useCallback((employer: string) => {
     setBalanceLoading(true);
     setBalanceError(null);
@@ -785,7 +800,7 @@ export function EmployerPanel() {
       ) : (
         <>
           <section className={`mt-8 ${CARD_CLASS}`}>
-            <div className="flex flex-wrap items-start justify-between gap-6">
+            <div className="flex flex-wrap items-center justify-between gap-6">
               <div className="flex items-start gap-4">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-tinta/10 bg-hueso">
                   <BrandMark width={32} className="text-ink" />
@@ -805,6 +820,25 @@ export function EmployerPanel() {
                   </span>
                 </div>
               </div>
+              <dl
+                aria-label="Payroll overview"
+                className="order-last grid w-full grid-cols-3 gap-3 border-t border-tinta/10 pt-5 lg:order-none lg:w-auto lg:flex-1 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0 xl:max-w-2xl"
+              >
+                {[
+                  { label: "Active", value: payrollStats.active, tone: "text-success-ink" },
+                  { label: "Awaiting acceptance", value: payrollStats.awaiting, tone: "text-[#7a4f08]" },
+                  { label: "Advance requests", value: payrollStats.requests, tone: "text-coral-ink" },
+                ].map((stat) => (
+                  <div key={stat.label} className="dp-stat-tile rounded-2xl bg-hueso px-4 py-3">
+                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-tinta/50">
+                      {stat.label}
+                    </dt>
+                    <dd className={`dp-tnum mt-1 text-2xl font-extrabold ${stat.value > 0 ? stat.tone : "text-tinta/40"}`}>
+                      {workersLoading ? "–" : stat.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
               <div className="flex flex-wrap items-center gap-6">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-tinta/50">
@@ -850,7 +884,7 @@ export function EmployerPanel() {
           </section>
 
           <div className="mt-8 grid gap-6 md:grid-cols-[minmax(240px,300px)_minmax(0,1fr)] xl:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] xl:gap-10">
-            <aside className={`self-start ${CARD_CLASS}`}>
+            <aside className={`self-start md:sticky md:top-28 ${CARD_CLASS}`}>
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-lg font-bold tracking-tight text-tinta">
                   My workers
@@ -952,7 +986,7 @@ export function EmployerPanel() {
               </div>
             </aside>
 
-            <section className="min-w-0 space-y-6">
+            <section className="dp-payroll-main min-w-0 space-y-6 2xl:grid 2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] 2xl:items-start 2xl:gap-6 2xl:space-y-0">
               {showAddForm ? (
                 <div className={CARD_CLASS}>
                   <div className="flex flex-wrap items-start justify-between gap-4">
@@ -1440,7 +1474,7 @@ export function EmployerPanel() {
                     </div>
                   )}
 
-                  <div className={CARD_CLASS}>
+                  <div className={`${CARD_CLASS} dp-payroll-history`}>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <h3 className="text-xl font-extrabold tracking-tight text-tinta">
                         Payment history
@@ -1528,7 +1562,7 @@ export function EmployerPanel() {
                                 <dt className="text-tinta/50">
                                   Emergency fund
                                 </dt>
-                                <dd className="mt-0.5 font-semibold tabular-nums text-coral">
+                                <dd className="mt-0.5 font-semibold tabular-nums text-success-ink">
                                   {formatUsdc(record.emergency)}
                                 </dd>
                               </div>
