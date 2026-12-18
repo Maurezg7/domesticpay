@@ -377,6 +377,8 @@ export function LandingStory({
                 alt=""
                 width={960}
                 height={960}
+                loading="eager"
+                fetchPriority="high"
                 className="w-[62%] max-w-[30rem] mix-blend-multiply"
               />
             </div>

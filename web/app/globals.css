@@ -552,7 +552,7 @@ h3 {
       opacity 0.45s ease,
       transform 0.45s ease;
   }
-  [data-scene-stage][data-scene="on"]:is([data-scene-act="2"], [data-scene-act="3"]) .dp-stage-toast {
+  [data-scene-stage][data-scene="on"]:is([data-scene-act="2"], [data-scene-act="3"], [data-scene-act="4"]) .dp-stage-toast {
     opacity: 0;
     transform: translate(-50%, 12px);
     pointer-events: none;
@@ -606,7 +606,7 @@ h3 {
     margin: 0.6rem clamp(0.75rem, 2.2vw, 3rem) 0;
     border: 1px solid color-mix(in oklab, var(--color-ink) 9%, transparent);
     border-radius: 1.4rem;
-    background: color-mix(in oklab, white 72%, transparent);
+    background: color-mix(in oklab, white 88%, transparent);
     box-shadow:
       0 1px 0 rgb(255 255 255 / 0.7) inset,
       0 18px 50px -22px rgb(11 22 38 / 0.38),
@@ -934,4 +934,17 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   .dp-stat-tile { transition: none; }
   .dp-stat-tile:hover { transform: none; }
+}
+
+/* Large monitors: every rem-based size grows a little, so type and spacing keep
+   their proportions instead of floating small in a wide canvas. */
+@media (min-width: 1920px) {
+  html {
+    font-size: 17px;
+  }
+}
+@media (min-width: 2400px) {
+  html {
+    font-size: 18.5px;
+  }
 }
