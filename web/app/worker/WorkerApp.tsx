@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import { AppStage } from "@/components/app-stage";
+import { BrandMark } from "@/components/brand-mark";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Advance, PaymentRecord } from "domesticpay";
@@ -42,9 +44,9 @@ type ActionState =
   | { kind: ActionKind; phase: "error"; message: string };
 
 const STEP_LABEL: Record<TxStep, string> = {
-  preparing: "Preparando la operación…",
-  signing: "Firma en tu billetera…",
-  sending: "Enviando a la red…",
+  preparing: "Preparing the operation…",
+  signing: "Sign in your wallet…",
+  sending: "Sending to the network…",
 };
 
 const STROOPS_PER_CENT = 100_000n;
@@ -63,7 +65,7 @@ const SECTION_TITLE = "text-lg font-extrabold tracking-tight text-ink";
 function formatDate(record: PaymentRecord): string {
   const seconds = Number(record.timestamp);
   if (!seconds) return `Ledger ${record.ledger}`;
-  return new Date(seconds * 1000).toLocaleDateString("es", {
+  return new Date(seconds * 1000).toLocaleDateString("en-US", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -123,7 +125,7 @@ function ActionFeedback({
             rel="noreferrer"
             className="mt-1 inline-block font-semibold text-coral-ink underline-offset-4 hover:underline"
           >
-            Ver la operación en stellar.expert ↗
+            View the operation on stellar.expert ↗
           </a>
         )}
       </div>
@@ -241,8 +243,8 @@ export function WorkerApp() {
 
   if (!address) {
     return (
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-12">
-        <div className={`${CARD} text-center`}>
+      <main className="dp-shell grid flex-1 items-center gap-8 py-12 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:gap-16">
+        <div className={`${CARD} mx-auto w-full max-w-md text-center md:mx-0 md:justify-self-end`}>
           <Image
             src="/brand/mark-3d-480.webp"
             alt=""
@@ -252,11 +254,11 @@ export function WorkerApp() {
             className="mx-auto h-28 w-28 mix-blend-multiply"
           />
           <h1 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight text-ink">
-            Tu sueldo, tu ahorro y tu historial.
+            Your salary, your savings, your history.
           </h1>
           <p className="mt-3 text-base leading-relaxed text-ink/70">
-            Mira lo que cobraste, cuida tu fondo de emergencia y pide un
-            adelanto sin intereses cuando lo necesites.
+            See what you earned, look after your emergency fund and request an
+            interest-free advance when you need one.
           </p>
           <button
             type="button"
@@ -264,11 +266,11 @@ export function WorkerApp() {
             disabled={connecting}
             className={`${BIG_BUTTON} mt-7`}
           >
-            {connecting ? "Conectando…" : "Entrar con mi billetera"}
+            {connecting ? "Connecting…" : "Sign in with my wallet"}
           </button>
           <p className="mt-3 text-xs text-ink/55">
-            Usa Freighter en la red de prueba (testnet). Pronto podrás entrar
-            con tu huella.
+            Use Freighter on the test network (testnet). Soon you will sign in
+            with your fingerprint.
           </p>
           {connectError && (
             <p
@@ -279,6 +281,10 @@ export function WorkerApp() {
             </p>
           )}
         </div>
+        <AppStage
+          variant="wallet"
+          className="hidden w-full max-w-[44rem] justify-self-center md:block lg:min-h-[38rem] 2xl:min-h-[42rem]"
+        />
       </main>
     );
   }
@@ -287,7 +293,7 @@ export function WorkerApp() {
     <main className="dp-shell flex-1 pb-16 pt-6">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-semibold text-ink/60">
-          Hola 👋{" "}
+          Hi 👋{" "}
           <span className="dp-tnum text-ink">{shortAddress(address)}</span>
         </p>
         <button
@@ -295,7 +301,7 @@ export function WorkerApp() {
           onClick={onDisconnect}
           className="text-sm font-semibold text-ink/60 underline-offset-4 hover:text-coral hover:underline"
         >
-          Salir
+          Sign out
         </button>
       </div>
 
@@ -310,7 +316,7 @@ export function WorkerApp() {
             className="font-bold underline"
             onClick={() => void load(address)}
           >
-            Reintentar
+            Try again
           </button>
         </div>
       )}
@@ -337,12 +343,12 @@ export function WorkerApp() {
                 onAccept={(employer) =>
                   run(
                     "accept",
-                    "Aceptaste la relación laboral. Desde su próximo pago, suma a tu historial.",
+                    "You accepted the employment. From their next payment on, it counts toward your history.",
                     (s) => acceptEmployment(address, employer, s),
                   )
                 }
                 onDecline={(employer) =>
-                  run("decline", "Rechazaste la oferta.", (s) =>
+                  run("decline", "You declined the offer.", (s) =>
                     declineEmployment(address, employer, s),
                   )
                 }
@@ -363,12 +369,12 @@ export function WorkerApp() {
                 onRequest={(employer, amount) =>
                   run(
                     "advance",
-                    "Pedido enviado. Tu empleador/a tiene que aprobarlo.",
+                    "Request sent. Your employer needs to approve it.",
                     (s) => requestAdvance(address, employer, amount, s),
                   )
                 }
                 onCancel={(employer) =>
-                  run("cancel", "Cancelaste el pedido de adelanto.", (s) =>
+                  run("cancel", "You cancelled the advance request.", (s) =>
                     cancelAdvance(address, employer, s),
                   )
                 }
@@ -381,14 +387,14 @@ export function WorkerApp() {
               onRatio={(bps) =>
                 run(
                   "ratio",
-                  `Desde tu próximo sueldo se guarda el ${formatBps(bps)}.`,
+                  `From your next salary on, ${formatBps(bps)} is saved.`,
                   (s) => setEmergencyRatio(address, bps, s),
                 )
               }
               onWithdraw={(amount) =>
                 run(
                   "withdraw",
-                  `Retiraste ${stroopsToUsdc(amount)} USDC a tu billetera.`,
+                  `You withdrew ${stroopsToUsdc(amount)} USDC to your wallet.`,
                   (s) => withdrawEmergency(address, amount, s),
                 )
               }
@@ -415,18 +421,18 @@ function ScoreCard({
   const isNew = profile.tier === "NEW";
   return (
     <section
-      aria-label="Tu pasaporte crediticio"
+      aria-label="Your credit passport"
       className="overflow-hidden rounded-3xl bg-gradient-to-br from-ink-soft via-ink to-[#091220] p-6 text-bone dp-shadow-card-ink"
     >
       <div className="flex items-center justify-between gap-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-bone/60">
-          Tu score
+          Your score
         </p>
         <Link
           href={`/passport/${address}`}
           className="text-xs font-semibold text-coral-ink underline-offset-4 hover:underline"
         >
-          Ver mi pasaporte →
+          See my passport →
         </Link>
       </div>
       <div className="mt-2 flex items-end justify-between gap-4">
@@ -438,17 +444,17 @@ function ScoreCard({
         </p>
         <div className="rounded-2xl bg-coral px-4 py-2.5 text-center text-ink">
           <p className="text-[10px] font-bold uppercase tracking-wider">
-            Nivel
+            Tier
           </p>
           <p className="text-2xl font-black leading-none">
-            {isNew ? "Nueva" : profile.tier}
+            {isNew ? "New" : profile.tier}
           </p>
         </div>
       </div>
       <p className="mt-4 text-sm text-bone/70">
         {isNew
-          ? "Tu score aparece con tu primer sueldo registrado."
-          : `${profile.on_time_deposits} de ${profile.total_deposits} pagos a tiempo.`}
+          ? "Your score appears with your first recorded salary."
+          : `${profile.on_time_deposits} of ${profile.total_deposits} payments on time.`}
       </p>
     </section>
   );
@@ -465,23 +471,23 @@ function LiveAmount({ stroops }: { stroops: bigint }) {
 
 function Balances({ overview }: { overview: WorkerOverview }) {
   return (
-    <section aria-label="Tus saldos" className="grid grid-cols-2 gap-3">
+    <section aria-label="Your balances" className="grid grid-cols-2 gap-3">
       <div className="rounded-3xl border border-mist bg-white p-4">
-        <p className="text-xs font-semibold text-ink/60">Disponible</p>
+        <p className="text-xs font-semibold text-ink/60">Available</p>
         <LiveAmount stroops={overview.wallet} />
-        <p className="mt-1 text-[11px] text-ink/50">En tu billetera</p>
+        <p className="mt-1 text-[11px] text-ink/50">In your wallet</p>
       </div>
       <FundTile
         className="rounded-3xl border border-success/30 bg-success/10 p-4"
         stroops={overview.vault}
         title={
           <p className="text-xs font-semibold text-ink/70">
-            Fondo de emergencia
+            Emergency fund
           </p>
         }
         footer={
           <p className="mt-1 text-[11px] text-ink/60">
-            Guardas el {formatBps(overview.ratioBps)} de cada sueldo
+            You save {formatBps(overview.ratioBps)} of every salary
           </p>
         }
       />
@@ -509,10 +515,10 @@ function PayCode({ address }: { address: string }) {
   return (
     <section className={CARD} aria-labelledby="paycode-title">
       <h2 id="paycode-title" className={SECTION_TITLE}>
-        Mi código para cobrar
+        My pay code
       </h2>
       <p className="mt-1 text-sm text-ink/65">
-        Pásaselo a tu empleador/a para que te registre y te pague.
+        Share it with your employer so they can register and pay you.
       </p>
       <p className="dp-tnum mt-3 break-all rounded-2xl bg-bone px-4 py-3 font-mono text-[13px] leading-relaxed text-ink">
         {address}
@@ -520,7 +526,7 @@ function PayCode({ address }: { address: string }) {
       <div className="mt-3 grid grid-cols-2 gap-2">
         <CopyButton
           value={address}
-          label="Copiar código"
+          label="Copy code"
           className={GHOST_BUTTON}
         />
         <button
@@ -529,13 +535,13 @@ function PayCode({ address }: { address: string }) {
           className={GHOST_BUTTON}
           aria-expanded={open}
         >
-          {open ? "Ocultar QR" : "Mostrar QR"}
+          {open ? "Hide QR" : "Show QR"}
         </button>
       </div>
       {open && qr && (
         <div
           role="img"
-          aria-label="Código QR con tu código para cobrar"
+          aria-label="QR code with your pay code"
           className="mx-auto mt-4 w-56 rounded-2xl border border-mist bg-white p-2 [&>svg]:h-auto [&>svg]:w-full"
           dangerouslySetInnerHTML={{ __html: qr }}
         />
@@ -564,25 +570,25 @@ function OffersSection({
     >
       <h2 id="offers-title" className={SECTION_TITLE}>
         {offers.length === 1
-          ? "Tienes una oferta de trabajo"
-          : `Tienes ${offers.length} ofertas de trabajo`}
+          ? "You have a job offer"
+          : `You have ${offers.length} job offers`}
       </h2>
       <p className="mt-1 text-sm leading-relaxed text-ink/70">
-        Solo si la aceptas, esa persona puede pagarte por DomesticPay y sus
-        pagos suman a tu historial. Si no la conoces, recházala.
+        Only if you accept can this person pay you through DomesticPay and have
+        their payments count toward your history. If you do not know them, decline.
       </p>
       <ul className="mt-4 divide-y divide-mist">
         {offers.map(({ employer, employment }) => (
           <li key={employer} className="py-4 first:pt-0 last:pb-0">
             <p className="text-sm font-semibold text-ink">
-              Empleador/a{" "}
+              Employer{" "}
               <span className="dp-tnum font-mono" title={employer}>
                 {shortAddress(employer)}
               </span>
             </p>
             {employment && (
               <p className="mt-1 text-sm text-ink/70">
-                Sueldo de{" "}
+                Salary of{" "}
                 <span className="dp-tnum font-semibold text-ink">
                   {stroopsToUsdc(BigInt(employment.salary))} USDC
                 </span>{" "}
@@ -596,7 +602,7 @@ function OffersSection({
                 onClick={() => onAccept(employer)}
                 className={BIG_BUTTON}
               >
-                Aceptar
+                Accept
               </button>
               <button
                 type="button"
@@ -604,7 +610,7 @@ function OffersSection({
                 onClick={() => onDecline(employer)}
                 className={GHOST_BUTTON}
               >
-                Rechazar
+                Decline
               </button>
             </div>
           </li>
@@ -619,18 +625,11 @@ function OffersSection({
 function EmptyState() {
   return (
     <section className={`${CARD} text-center`}>
-      <Image
-        src="/brand/mark.svg"
-        alt=""
-        width={56}
-        height={40}
-        className="mx-auto"
-        unoptimized
-      />
-      <h2 className={`${SECTION_TITLE} mt-3`}>Todavía no tienes pagos</h2>
+      <BrandMark width={56} className="mx-auto text-ink" />
+      <h2 className={`${SECTION_TITLE} mt-3`}>No payments yet</h2>
       <p className="mt-2 text-sm leading-relaxed text-ink/65">
-        Pídele a tu empleador/a que te registre con tu código para cobrar. Con
-        tu primer sueldo empieza tu historial.
+        Ask your employer to register you with your pay code. Your history
+        starts with your first salary.
       </p>
     </section>
   );
@@ -665,9 +664,9 @@ function AdvanceSection({
   if (!link) {
     return (
       <section className={CARD}>
-        <h2 className={SECTION_TITLE}>Pedir adelanto</h2>
+        <h2 className={SECTION_TITLE}>Request an advance</h2>
         <p className="mt-2 text-sm text-ink/65">
-          No tienes relaciones laborales activas en este momento.
+          You have no active employments right now.
         </p>
       </section>
     );
@@ -681,15 +680,15 @@ function AdvanceSection({
   return (
     <section className={CARD} aria-labelledby="advance-title">
       <h2 id="advance-title" className={SECTION_TITLE}>
-        Pedir adelanto
+        Request an advance
       </h2>
       <p className="mt-1 text-sm text-ink/65">
-        Se descuenta solo de tu próximo sueldo. Sin intereses.
+        Deducted automatically from your next salary. No interest.
       </p>
 
       {active.length > 1 && (
         <label className="mt-4 block text-sm font-semibold text-ink">
-          Empleador/a
+          Employer
           <select
             value={link.employer}
             onChange={(e) => {
@@ -713,7 +712,7 @@ function AdvanceSection({
             Pediste <Amount stroops={BigInt(link.advance.amount)} />
           </p>
           <p className="mt-1 text-sm text-ink/70">
-            Tu empleador/a tiene que aprobarlo.
+            Your employer needs to approve it.
           </p>
           <button
             type="button"
@@ -721,7 +720,7 @@ function AdvanceSection({
             onClick={() => onCancel(link.employer)}
             className={`${GHOST_BUTTON} mt-3 w-full`}
           >
-            Cancelar pedido
+            Cancel request
           </button>
         </div>
       )}
@@ -729,11 +728,11 @@ function AdvanceSection({
       {status === "active" && link.advance && (
         <div className="mt-4 rounded-2xl border border-success/30 bg-success/10 p-4">
           <p className="text-sm font-bold text-ink">
-            Te queda por devolver{" "}
+            Left to repay{" "}
             <Amount stroops={BigInt(link.advance.outstanding)} />
           </p>
           <p className="mt-1 text-sm text-ink/70">
-            Se descuenta solo cuando llegue tu próximo sueldo.
+            Deducted automatically when your next salary arrives.
           </p>
         </div>
       )}
@@ -741,8 +740,8 @@ function AdvanceSection({
       {status === "none" &&
         (maxCents <= 0 ? (
           <p className="mt-4 rounded-2xl bg-bone p-4 text-sm text-ink/70">
-            Todavía no puedes pedir un adelanto con este empleador/a. Se
-            habilita a medida que recibes sueldos.
+            You cannot request an advance with this employer yet. It
+            unlocks as you receive salaries.
           </p>
         ) : (
           <div className="mt-5">
@@ -752,7 +751,7 @@ function AdvanceSection({
                 className="text-4xl font-black text-ink"
               />
               <span className="text-xs text-ink/55">
-                Máximo <Amount stroops={link.creditLimit} />
+                Up to <Amount stroops={link.creditLimit} />
               </span>
             </div>
             <input
@@ -762,7 +761,7 @@ function AdvanceSection({
               step={100}
               value={value}
               onChange={(e) => setCents(Number(e.target.value))}
-              aria-label="Monto del adelanto"
+              aria-label="Advance amount"
               aria-valuetext={`${stroopsToUsdc(amount)} USDC`}
               className="mt-4 h-3 w-full cursor-pointer accent-coral"
             />
@@ -773,8 +772,8 @@ function AdvanceSection({
               className={`${BIG_BUTTON} mt-5`}
             >
               {value > 0
-                ? `Pedir ${stroopsToUsdc(amount)} USDC`
-                : "Elige un monto"}
+                ? `Request ${stroopsToUsdc(amount)} USDC`
+                : "Choose an amount"}
             </button>
           </div>
         ))}
@@ -808,11 +807,11 @@ function SavingsSection({
     try {
       amount = usdcToStroops(withdrawText.replace(",", "."));
     } catch {
-      setWithdrawError("Ingresa un monto válido.");
+      setWithdrawError("Enter a valid amount.");
       return;
     }
     if (amount <= 0n || amount > vault) {
-      setWithdrawError(`Puedes retirar hasta ${stroopsToUsdc(vault)} USDC.`);
+      setWithdrawError(`You can withdraw up to ${stroopsToUsdc(vault)} USDC.`);
       return;
     }
     setWithdrawError(null);
@@ -822,11 +821,11 @@ function SavingsSection({
   return (
     <section className={CARD} aria-labelledby="savings-title">
       <h2 id="savings-title" className={SECTION_TITLE}>
-        Mi ahorro
+        My savings
       </h2>
       <p className="mt-1 text-sm text-ink/65">
-        Elige qué parte de cada sueldo va a tu fondo de emergencia (después de
-        descontar un adelanto, si tienes).
+        Choose how much of each salary goes to your emergency fund (after
+        any advance is repaid).
       </p>
 
       <div className="mt-5 flex items-baseline justify-between">
@@ -845,7 +844,7 @@ function SavingsSection({
         step={100}
         value={ratio}
         onChange={(e) => setRatio(Number(e.target.value))}
-        aria-label="Porcentaje para el fondo de emergencia"
+        aria-label="Emergency fund percentage"
         aria-valuetext={formatBps(ratio)}
         className="mt-4 h-3 w-full cursor-pointer accent-coral"
       />
@@ -856,22 +855,22 @@ function SavingsSection({
         className={`${DARK_BUTTON} mt-4`}
       >
         {ratio === ratioBps
-          ? "Este es tu porcentaje actual"
-          : `Guardar ${formatBps(ratio)}`}
+          ? "This is your current percentage"
+          : `Save ${formatBps(ratio)}`}
       </button>
       <ActionFeedback state={action} kind="ratio" />
 
       <div className="mt-6 border-t border-mist pt-5">
         <p className="text-sm font-bold text-ink">
-          Retirar para una emergencia
+          Withdraw for an emergency
         </p>
         <p className="mt-1 text-sm text-ink/65">
-          Tienes <Amount stroops={vault} className="font-bold text-ink" />{" "}
-          guardados. Es tu dinero: lo puedes usar cuando lo necesites.
+          You have <Amount stroops={vault} className="font-bold text-ink" />{" "}
+          saved. It is your money: use it whenever you need it.
         </p>
         <div className="mt-3 flex gap-2">
           <label className="sr-only" htmlFor="withdraw-amount">
-            Monto a retirar en USDC
+            Amount to withdraw in USDC
           </label>
           <input
             id="withdraw-amount"
@@ -888,7 +887,7 @@ function SavingsSection({
             disabled={busy || vault <= 0n || !withdrawText.trim()}
             className={`${GHOST_BUTTON} min-h-12 shrink-0 px-5`}
           >
-            Retirar
+            Withdraw
           </button>
         </div>
         {withdrawError && (
@@ -906,11 +905,11 @@ function PaymentsSection({ history }: { history: PaymentRecord[] }) {
   return (
     <section className={CARD} aria-labelledby="payments-title">
       <h2 id="payments-title" className={SECTION_TITLE}>
-        Mis pagos
+        My payments
       </h2>
       {history.length === 0 ? (
         <p className="mt-2 text-sm text-ink/65">
-          Aquí vas a ver cada sueldo que recibas.
+          Every salary you receive will show up here.
         </p>
       ) : (
         <AnimeReveal>
@@ -933,11 +932,11 @@ function PaymentsSection({ history }: { history: PaymentRecord[] }) {
                           : "bg-warning/15 text-ink"
                       }`}
                     >
-                      {record.on_time ? "A tiempo" : "Tarde"}
+                      {record.on_time ? "On time" : "Late"}
                     </span>
                   ) : (
                     <span className="rounded-full bg-mist px-2.5 py-1 text-[11px] font-bold text-ink/75">
-                      Pago extra · no suma
+                      Extra payment · not counted
                     </span>
                   )}
                 </div>
@@ -950,19 +949,19 @@ function PaymentsSection({ history }: { history: PaymentRecord[] }) {
                 </p>
                 <dl className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
                   <div>
-                    <dt className="text-ink/55">Sueldo</dt>
+                    <dt className="text-ink/55">Salary</dt>
                     <dd className="dp-tnum font-bold text-ink">
                       {stroopsToUsdc(BigInt(record.gross))}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-ink/55">Fondo</dt>
+                    <dt className="text-ink/55">Fund</dt>
                     <dd className="dp-tnum font-bold text-success-ink">
                       +{stroopsToUsdc(BigInt(record.emergency))}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-ink/55">Adelanto</dt>
+                    <dt className="text-ink/55">Advance</dt>
                     <dd className="dp-tnum font-bold text-ink">
                       {stroopsToUsdc(BigInt(record.repaid))}
                     </dd>
@@ -995,11 +994,11 @@ function ShareSection({ address }: { address: string }) {
       aria-labelledby="share-title"
     >
       <h2 id="share-title" className="text-lg font-extrabold tracking-tight">
-        Compartir mi pasaporte
+        Share my passport
       </h2>
       <p className="mt-1 text-sm text-bone/70">
-        Un banco, una tienda o un nuevo empleador/a puede verificar tu historial
-        sin pedirte papeles.
+        A bank, a store or a new employer can verify your history
+        without asking you for paperwork.
       </p>
       <div className="mt-4 grid grid-cols-2 gap-2">
         {canShare ? (
@@ -1007,17 +1006,17 @@ function ShareSection({ address }: { address: string }) {
             type="button"
             onClick={() =>
               void navigator
-                .share({ title: "Mi pasaporte crediticio", url })
+                .share({ title: "My credit passport", url })
                 .catch(() => undefined)
             }
             className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-coral px-4 text-sm font-bold text-ink"
           >
-            Compartir
+            Share
           </button>
         ) : (
           <CopyButton
             value={url}
-            label="Copiar link"
+            label="Copy link"
             className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-coral px-4 text-sm font-bold text-ink"
           />
         )}
@@ -1025,7 +1024,7 @@ function ShareSection({ address }: { address: string }) {
           href={`/passport/${address}`}
           className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-bone/25 px-4 text-sm font-semibold text-bone hover:border-coral hover:text-coral"
         >
-          Ver pasaporte
+          View passport
         </Link>
       </div>
     </section>

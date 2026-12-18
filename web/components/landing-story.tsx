@@ -16,46 +16,46 @@ import { TiltCard } from "@/components/tilt-card";
 
 const BENEFITS = [
   {
-    title: "El sueldo se divide solo",
+    title: "The salary splits itself",
     description:
-      "En un mismo pago se descuenta el adelanto pendiente, se guarda el ahorro de emergencia y el neto llega a la trabajadora.",
+      "In a single payment the open advance is repaid, the emergency savings are set aside and the net reaches the worker.",
   },
   {
-    title: "Adelantos sin intereses",
+    title: "Interest-free advances",
     description:
-      "Parte del sueldo antes de cobrar, que se descuenta sola del próximo pago.",
+      "Part of the salary before payday, deducted automatically from the next payment.",
   },
   {
-    title: "Un historial que se puede demostrar",
+    title: "A history she can prove",
     description:
-      "Cada pago a tiempo suma a un pasaporte crediticio público que ella puede compartir con un banco o un nuevo empleador/a.",
+      "Every on-time payment builds a public credit passport she can share with a bank or a new employer.",
   },
 ];
 
 const SECTION_LINKS = [
-  { href: "#como-funciona", label: "Cómo funciona" },
-  { href: "#historial", label: "Tu historial" },
-  { href: "#pasaporte", label: "Tu pasaporte" },
+  { href: "#how-it-works", label: "How it works" },
+  { href: "#history", label: "Your history" },
+  { href: "#passport", label: "Your passport" },
 ];
 
 type Act = 1 | 2 | 3 | 4;
 
 const ACT_NOTES: Record<Act, { badge: string; note: string }> = {
   1: {
-    badge: "Credencial viva",
-    note: "Crece sola desde el primer pago registrado.",
+    badge: "Living credential",
+    note: "It grows on its own from the first recorded payment.",
   },
   2: {
-    badge: "Un pago, tres destinos",
-    note: "Repago, ahorro y neto en la misma operación.",
+    badge: "One payment, three destinations",
+    note: "Repayment, savings and net in the same operation.",
   },
   3: {
-    badge: "Cada pago suma",
-    note: "Puntualidad, antigüedad, repago y ahorro alimentan el puntaje.",
+    badge: "Every payment counts",
+    note: "Punctuality, tenure, repayment and savings feed the score.",
   },
   4: {
-    badge: "Verificación abierta",
-    note: "Cualquiera puede verificarlo en segundos.",
+    badge: "Open verification",
+    note: "Anyone can verify it in seconds.",
   },
 };
 
@@ -120,7 +120,7 @@ const bpsToPct = (bps: number) =>
 
 /** Bars are colored by meaning: green is money saved, bright bone a full component. */
 function barTone(label: string, bps: number): string {
-  if (label === "Ahorro") return "bg-success";
+  if (label === "Savings") return "bg-success";
   return bps >= 10_000 ? "bg-bone" : "bg-bone/60";
 }
 
@@ -131,9 +131,9 @@ const INLINE_LINK =
   "inline-flex min-h-11 items-center font-semibold underline decoration-2 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral";
 
 const LIVE_READ_FAILED =
-  "No pudimos leer el contrato en este momento. Vuelve a intentarlo en un minuto.";
+  "We could not read the contract right now. Try again in a minute.";
 
-/** "Leído del contrato hace N min", computed in the browser to avoid hydration drift. */
+/** "Read from the contract N min ago", computed in the browser to avoid hydration drift. */
 function ReadStamp({ readAt }: { readAt: number }) {
   const [minutes, setMinutes] = useState<number | null>(null);
   useEffect(() => {
@@ -146,11 +146,11 @@ function ReadStamp({ readAt }: { readAt: number }) {
       window.clearInterval(id);
     };
   }, [readAt]);
-  if (minutes === null) return <>Datos reales · Stellar Testnet</>;
+  if (minutes === null) return <>Real data · Stellar Testnet</>;
   return (
     <>
-      Leído del contrato{" "}
-      {minutes < 1 ? "hace instantes" : `hace ${minutes} min`}
+      Read from the contract{" "}
+      {minutes < 1 ? "just now" : `${minutes} min ago`}
     </>
   );
 }
@@ -219,25 +219,25 @@ export function LandingStory({
   const splitLayers: SplitLayerItem[] = [
     {
       step: "01",
-      title: "Repago del adelanto",
+      title: "Advance repayment",
       amount: demo ? demo.payment.repaid : "—",
       detail:
-        "Se descuenta solo si había un adelanto pendiente. Sin intereses.",
+        "Deducted only if an advance was open. No interest.",
       tone: "ink",
     },
     {
       step: "02",
-      title: "Fondo de emergencia",
+      title: "Emergency fund",
       amount: demo ? demo.payment.emergency : "—",
       detail:
-        "El porcentaje que eligió la trabajadora, sobre lo que queda después del repago.",
+        "The share the worker chose, taken from what is left after the repayment.",
       tone: "money",
     },
     {
       step: "03",
-      title: "Neto a la trabajadora",
+      title: "Net to the worker",
       amount: demo ? demo.payment.net : "—",
-      detail: "Llega en la misma operación.",
+      detail: "Arrives in the same operation.",
       tone: "bone",
     },
   ];
@@ -275,9 +275,9 @@ export function LandingStory({
             variant="rise"
             className="text-[clamp(2.5rem,4.6vw,5.75rem)] font-extrabold leading-[1] tracking-[-0.03em] text-ink"
             segments={[
-              { text: "Del trabajo informal al " },
+              { text: "From informal work to " },
               {
-                text: "historial crediticio verificable",
+                text: "verifiable credit history",
                 className: "text-coral-ink",
               },
               { text: "." },
@@ -285,10 +285,10 @@ export function LandingStory({
           />
 
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink/75">
-            Millones de trabajadoras del hogar cobran en efectivo y quedan fuera
-            del sistema financiero. Con DomesticPay el sueldo se paga en USDC
-            (dólares digitales) y cada pago se convierte en ahorro protegido,
-            adelantos sin intereses y un historial que ella puede demostrar.
+            Millions of domestic workers are paid in cash and left out of the
+            financial system. With DomesticPay the salary is paid in USDC
+            (digital dollars) and every payment becomes protected savings,
+            interest-free advances and a history she can prove.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -296,13 +296,13 @@ export function LandingStory({
               href="/employer"
               className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-coral px-6 py-3 text-sm font-bold text-ink shadow-sm transition hover:bg-coral/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
             >
-              <RollLabel>Soy empleador/a</RollLabel>
+              <RollLabel>I am an employer</RollLabel>
             </Link>
             <Link
               href="/worker"
               className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-ink px-6 py-3 text-sm font-bold text-bone transition hover:bg-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
             >
-              <RollLabel>Soy trabajadora</RollLabel>
+              <RollLabel>I am a worker</RollLabel>
             </Link>
           </div>
 
@@ -311,15 +311,15 @@ export function LandingStory({
             {demo ? (
               <>
                 <span className="inline-block h-2 w-2 translate-y-[-1px] rounded-full bg-success align-middle" />{" "}
-                Datos reales en Stellar Testnet: {demo.history.deposits} pagos,
-                puntaje {demo.score}.{" "}
+                Real data on Stellar Testnet: {demo.history.deposits} payments,
+                score {demo.score}.{" "}
                 <a
                   href={txUrl(demo.payment.txHash)}
                   target="_blank"
                   rel="noreferrer"
                   className={`${INLINE_LINK} text-ink decoration-coral`}
                 >
-                  Ver un pago en el explorador ↗
+                  See a payment in the explorer ↗
                 </a>
               </>
             ) : (
@@ -328,7 +328,7 @@ export function LandingStory({
           </p>
 
           <nav
-            aria-label="Secciones"
+            aria-label="Sections"
             className="mt-6 flex flex-wrap gap-x-5 text-sm font-semibold text-ink/75"
           >
             {SECTION_LINKS.map((link) => (
@@ -343,7 +343,7 @@ export function LandingStory({
           </nav>
 
           <ul
-            aria-label="Beneficios principales"
+            aria-label="Main benefits"
             className="mt-8 divide-y divide-mist border-y border-mist"
           >
             {BENEFITS.map((benefit) => (
@@ -361,7 +361,7 @@ export function LandingStory({
 
         {/* Credential that travels with the scroll */}
         <aside
-          aria-label="Vista previa del pasaporte crediticio"
+          aria-label="Credit passport preview"
           data-scene-stage=""
           data-scene={sceneMode}
           className="relative z-20 col-start-1 row-start-2 px-6 pb-16 pt-2 md:px-10 lg:col-span-2 lg:col-start-3 lg:row-span-4 lg:row-start-1 lg:p-0"
@@ -425,13 +425,13 @@ export function LandingStory({
                         />
                         <div>
                           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-bone/75">
-                            Pasaporte crediticio
+                            Credit passport
                           </p>
                           <p className="text-xs font-medium text-bone/70">
                             {demo ? (
                               <ReadStamp readAt={demo.readAt} />
                             ) : (
-                              "Sin conexión con el contrato"
+                              "No connection to the contract"
                             )}
                           </p>
                         </div>
@@ -444,7 +444,7 @@ export function LandingStory({
                     <div className="mt-6 flex items-end justify-between gap-4">
                       <div className="dp-z-36">
                         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-bone/70">
-                          Puntaje crediticio
+                          Credit score
                         </p>
                         <p className="dp-tnum mt-1 flex items-baseline gap-2">
                           <span className="text-6xl font-black leading-none tracking-[-0.03em] text-bone sm:text-7xl">
@@ -458,7 +458,7 @@ export function LandingStory({
 
                       <div className="dp-z-24 rounded-2xl border border-coral/45 bg-coral px-4 py-3 text-center text-ink">
                         <p className="text-[11px] font-bold uppercase tracking-wider">
-                          Nivel
+                          Tier
                         </p>
                         <p className="mt-0.5 text-3xl font-black leading-none">
                           {demo ? demo.tier : "—"}
@@ -489,9 +489,9 @@ export function LandingStory({
                           ))}
                         </div>
                         <p className="mt-4 text-xs leading-relaxed text-bone/70">
-                          Cada barra suma al puntaje (100% es el máximo).
-                          Niveles de A (desde 800) a D; con menos de 2 pagos,
-                          «Nueva».
+                          Each bar adds to the score (100% is the maximum).
+                          Tiers go from A (800 and up) to D; with fewer than 2
+                          payments, “New”.
                         </p>
                       </div>
                     ) : (
@@ -509,7 +509,7 @@ export function LandingStory({
                         href={`/passport/${demoWorker}`}
                         className={`${INLINE_LINK} text-bone decoration-coral`}
                       >
-                        Ver pasaporte real →
+                        See the real passport →
                       </Link>
                     </div>
                   </TiltCard>
@@ -526,13 +526,13 @@ export function LandingStory({
                   <div>
                     <p className="text-xs font-bold text-ink">
                       {!demo
-                        ? "Esperando datos del contrato"
+                        ? "Waiting for contract data"
                         : demo.payment.onTime
-                          ? "Tu sueldo llegó a tiempo"
-                          : "Tu sueldo llegó"}
+                          ? "Your salary arrived on time"
+                          : "Your salary arrived"}
                     </p>
                     <p className="text-xs text-ink/70">
-                      Fondo de emergencia{" "}
+                      Emergency fund{" "}
                       <span className="dp-tnum font-semibold text-success-ink">
                         +{demo ? demo.payment.emergency : "—"} USDC
                       </span>
@@ -551,7 +551,7 @@ export function LandingStory({
         {/* 2 · One payment, three destinations */}
         <section
           ref={act2Ref}
-          id="como-funciona"
+          id="how-it-works"
           data-act="2"
           data-scene-act="2"
           className="relative z-10 col-start-1 row-start-3 scroll-mt-20 px-6 py-16 md:px-10 lg:col-start-2 lg:row-start-2 lg:px-0 lg:py-24 lg:pr-10"
@@ -560,17 +560,16 @@ export function LandingStory({
             variant="scrub"
             className="text-[clamp(2.1rem,4vw,4.75rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-ink"
             segments={[
-              { text: "Un pago. Tres destinos. " },
+              { text: "One payment. Three destinations. " },
               {
-                text: "Todo en el mismo instante.",
+                text: "All in the same instant.",
                 className: "text-coral-ink",
               },
             ]}
           />
           <p className="mt-5 max-w-xl text-base leading-relaxed text-ink/75">
-            Cuando el empleador/a paga el sueldo, las reglas acordadas se
-            cumplen juntas en una sola operación del contrato. Si una parte
-            falla, no se mueve nada.
+            When the employer pays the salary, the agreed rules run together in
+            a single contract operation. If any part fails, nothing moves.
           </p>
 
           {/* With the 3D scene on, the streams already show the split: keep a ledger line only. */}
@@ -580,8 +579,8 @@ export function LandingStory({
               grossAmount={demo ? demo.payment.gross : "—"}
               subtitle={
                 demo
-                  ? "Sueldo real en testnet · una sola operación"
-                  : "Datos en vivo no disponibles"
+                  ? "Real salary on testnet · one operation"
+                  : "Live data unavailable"
               }
               layers={splitLayers}
             />
@@ -589,8 +588,8 @@ export function LandingStory({
           {demo && (
             <p className="dp-split-ledger dp-tnum mt-8 hidden rounded-2xl border border-mist bg-bone px-5 py-4 text-base text-ink">
               <span className="font-bold">{demo.payment.gross} USDC</span> ={" "}
-              {demo.payment.repaid} repago + {demo.payment.emergency} fondo +{" "}
-              {demo.payment.net} neto
+              {demo.payment.repaid} repaid + {demo.payment.emergency} fund +{" "}
+              {demo.payment.net} net
             </p>
           )}
           {demo && (
@@ -600,27 +599,27 @@ export function LandingStory({
               rel="noreferrer"
               className={`${INLINE_LINK} mt-2 text-sm text-ink decoration-coral`}
             >
-              Verifica este pago en stellar.expert ↗
+              Verify this payment on stellar.expert ↗
             </a>
           )}
 
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
             <div className="rounded-2xl border border-mist bg-bone p-5">
               <h3 className="text-sm font-bold text-ink">
-                Para empleadores/as
+                For employers
               </h3>
               <p className="mt-1.5 text-sm leading-relaxed text-ink/75">
-                Registras a tu trabajadora, ves el desglose antes de confirmar y
-                pagas desde un solo lugar.
+                Register your worker, see the breakdown before you confirm and
+                pay from one place.
               </p>
             </div>
             <div className="rounded-2xl border border-mist bg-bone p-5">
-              <h3 className="text-sm font-bold text-ink">Para trabajadoras</h3>
+              <h3 className="text-sm font-bold text-ink">For workers</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-ink/75">
-                Eliges cuánto ahorrar para emergencias, pides adelantos sin
-                intereses y compartes tu pasaporte. Por ahora el dinero llega en
-                USDC a tu billetera; el retiro a pesos en efectivo todavía no
-                está integrado.
+                Choose how much to save for emergencies, request interest-free
+                advances and share your passport. For now the money arrives as
+                USDC in your wallet; cashing out to local currency is not
+                integrated yet.
               </p>
             </div>
           </div>
@@ -629,7 +628,7 @@ export function LandingStory({
         {/* 3 · Every payment is a brick */}
         <section
           ref={act3Ref}
-          id="historial"
+          id="history"
           data-act="3"
           data-scene-act="3"
           className="relative z-10 col-start-1 row-start-4 scroll-mt-20 px-6 py-16 md:px-10 lg:col-start-2 lg:row-start-3 lg:flex lg:min-h-[80svh] lg:flex-col lg:justify-center lg:px-0 lg:py-24 lg:pr-10"
@@ -638,14 +637,14 @@ export function LandingStory({
             variant="drop"
             className="text-[clamp(2.1rem,4vw,4.75rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-ink"
             segments={[
-              { text: "Cada pago es un " },
-              { text: "ladrillo.", className: "text-coral-ink" },
+              { text: "Every payment is a " },
+              { text: "brick.", className: "text-coral-ink" },
             ]}
           />
           <p className="mt-5 max-w-xl text-base leading-relaxed text-ink/75">
-            Cada sueldo queda registrado en el contrato con su fecha y su
-            desglose. Nadie lo puede borrar ni inventar: pago a pago, construyes
-            una casa que antes no existía en ningún banco.
+            Every salary is recorded in the contract with its date and its
+            breakdown. Nobody can erase it or fake it: payment by payment, you
+            build a house that no bank had on file before.
           </p>
 
           {demo ? (
@@ -654,19 +653,19 @@ export function LandingStory({
                 <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-mist bg-mist sm:grid-cols-4">
                   {[
                     {
-                      label: "Pagos registrados",
+                      label: "Recorded payments",
                       value: String(demo.history.deposits),
                     },
                     {
-                      label: "A tiempo",
-                      value: `${demo.history.onTime} de ${demo.history.deposits}`,
+                      label: "On time",
+                      value: `${demo.history.onTime} of ${demo.history.deposits}`,
                     },
                     {
-                      label: "Adelantos devueltos",
+                      label: "Advances repaid",
                       value: String(demo.history.advancesRepaid),
                     },
                     {
-                      label: "Fondo de emergencia",
+                      label: "Emergency fund",
                       value: `${demo.history.vault} USDC`,
                     },
                   ].map((item) => (
@@ -686,8 +685,8 @@ export function LandingStory({
                 </dl>
               </AnimeReveal>
               <p className="mt-3 text-xs text-ink/70">
-                Trabajadora de demostración en Stellar Testnet ·{" "}
-                {demo.history.totalIncome} USDC cobrados en total.
+                Demo worker on Stellar Testnet ·{" "}
+                {demo.history.totalIncome} USDC earned in total.
               </p>
             </>
           ) : (
@@ -703,7 +702,7 @@ export function LandingStory({
         {/* 4 · The passport */}
         <section
           ref={act4Ref}
-          id="pasaporte"
+          id="passport"
           data-act="4"
           data-scene-act="4"
           className="relative z-10 col-start-1 row-start-5 scroll-mt-20 px-6 py-16 text-bone md:px-10 lg:col-start-2 lg:row-start-4 lg:flex lg:min-h-[90svh] lg:flex-col lg:justify-center lg:px-0 lg:py-24 lg:pr-10"
@@ -712,24 +711,23 @@ export function LandingStory({
             variant="scrub"
             className="text-[clamp(2.1rem,4vw,4.75rem)] font-extrabold leading-[1.04] tracking-[-0.025em] text-bone"
             segments={[
-              { text: "Tu historial te pertenece. " },
-              { text: "Verificable por cualquiera.", className: "text-coral" },
+              { text: "Your history belongs to you. " },
+              { text: "Verifiable by anyone.", className: "text-coral" },
             ]}
           />
           <p className="mt-5 max-w-xl text-base leading-relaxed text-bone/80">
-            Tu pasaporte se lee directamente del contrato público en Stellar. Un
-            banco, una tienda o un nuevo empleador/a puede comprobar tu
-            cumplimiento sin pedirte papeles ni intermediarios.
+            Your passport is read straight from the public contract on Stellar.
+            A bank, a store or a new employer can check your track record
+            without paperwork or middlemen.
           </p>
 
           <ul className="mt-8 divide-y divide-bone/10 border-y border-bone/10 text-sm text-bone/85">
             <li className="py-3">
-              Se abre con un link público, sin crear una cuenta.
+              It opens from a public link, no account needed.
             </li>
-            <li className="py-3">Puntaje de 0 a 1000 y un nivel de A a D.</li>
+            <li className="py-3">A score from 0 to 1000 and a tier from A to D.</li>
             <li className="py-3">
-              Cualquiera puede repetir la consulta al contrato y obtener lo
-              mismo.
+              Anyone can repeat the contract query and get the same result.
             </li>
           </ul>
 
@@ -738,40 +736,40 @@ export function LandingStory({
               href={`/passport/${demoWorker}`}
               className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-coral px-6 py-3 text-sm font-bold text-ink transition hover:bg-coral/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bone"
             >
-              <RollLabel>Ver un pasaporte real →</RollLabel>
+              <RollLabel>See a real passport →</RollLabel>
             </Link>
             <Link
               href="/worker"
               className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-bone/25 px-6 py-3 text-sm font-semibold text-bone transition hover:border-bone/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
             >
-              Abrir mi app de trabajadora
+              Open my worker app
             </Link>
           </div>
         </section>
       </main>
       <KineticMarquee
-        label="Sueldo, ahorro, adelanto, historial y pasaporte: del trabajo informal al historial crediticio verificable."
+        label="Salary, savings, advance, history and passport: from informal work to verifiable credit history."
         rows={[
-          ["Sueldo", "Ahorro", "Adelanto", "Historial", "Pasaporte"],
-          ["Del trabajo informal", "al historial", "verificable"],
+          ["Salary", "Savings", "Advance", "History", "Passport"],
+          ["From informal work", "to a credit history", "anyone can verify"],
         ]}
       />
       {/* Closing ask: the employer acts first. */}
       <section
-        aria-labelledby="cierre-titulo"
+        aria-labelledby="closing-title"
         className="bg-ink pb-20 pt-4 text-bone"
       >
         <div className="dp-shell flex flex-col gap-6 border-t border-bone/10 pt-12 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <h2
-              id="cierre-titulo"
+              id="closing-title"
               className="text-[clamp(1.9rem,3.4vw,3.75rem)] font-extrabold leading-[1.05] tracking-[-0.025em]"
             >
-              ¿Pagas a una trabajadora del hogar?
+              Do you employ a domestic worker?
             </h2>
             <p className="mt-3 text-base leading-relaxed text-bone/80">
-              Registra la relación, paga el primer sueldo y su historial empieza
-              hoy. Ves el desglose exacto antes de confirmar.
+              Register the employment, pay the first salary and her history
+              starts today. You see the exact breakdown before you confirm.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4">
@@ -779,13 +777,13 @@ export function LandingStory({
               href="/employer"
               className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-coral px-6 py-3 text-sm font-bold text-ink transition hover:bg-coral/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bone"
             >
-              <RollLabel>Pagar el primer sueldo</RollLabel>
+              <RollLabel>Pay the first salary</RollLabel>
             </Link>
             <Link
               href="/worker"
               className={`${INLINE_LINK} text-sm text-bone decoration-coral`}
             >
-              Soy trabajadora →
+              I am a worker →
             </Link>
           </div>
         </div>

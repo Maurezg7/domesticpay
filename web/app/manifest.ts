@@ -2,15 +2,15 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "DomesticPay — Tu sueldo con historial verificable",
+    name: "DomesticPay — Your salary, with a verifiable history",
     short_name: "DomesticPay",
     description:
-      "Pagos de sueldo con fondo de emergencia, adelantos sin intereses y un pasaporte crediticio verificable.",
+      "Salary payments with an emergency fund, interest-free advances and a verifiable credit passport.",
     start_url: "/",
     display: "standalone",
     background_color: "#FAF7F2",
     theme_color: "#0F1B2D",
-    lang: "es",
+    lang: "en",
     icons: [
       {
         src: "/brand/icon-192.png",

@@ -110,6 +110,14 @@ el v1 (`CCPA5MLQNM6HJXXVTMUZPWHEBRBS53GEPDVG6V7KEDNVOL2PYP7QKYAM`) queda sin uso
 `upgrade` permite reemplazar el código y, con eso, mover el fondo de emergencia custodiado. Es aceptable en testnet;
 antes de mainnet el admin debe ser multisig o hay que quitar `upgrade`.
 
+## ADR-019 — Interfaz en inglés (17 dic 2026, aprobado por el humano)
+
+La hackathon (DoraHacks, Stellar Hacks: Full Orbit) es internacional y los jurados leen en inglés, así que toda la UI
+pasa a inglés: textos, errores del contrato, metadatos, `lang="en"` y fechas `en-US`. Reemplaza la regla "UI en español".
+El foco de mercado sigue siendo LATAM: un selector ES puede volver más adelante, extrayendo los textos a diccionarios.
+Los rellenos 3D de las pantallas de la app (`components/app-stage.tsx`) son ilustraciones sin montos; el anillo del
+pasaporte (`components/score-orbit.tsx`) usa solo los pilares leídos de `get_credit_profile`.
+
 ## Preguntas abiertas para el humano
 
 1. **Nombre del repo y cuenta de GitHub** donde se publica (público desde el día 1).

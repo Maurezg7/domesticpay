@@ -21,23 +21,23 @@ export function SplitPreview({
   const layers = [
     {
       key: "repaid",
-      label: "Adelanto descontado",
-      hint: "Se cobra solo en este pago",
+      label: "Advance repaid",
+      hint: "Collected automatically from this payment",
       amount: record.repaid,
       box: "border-tinta/10 bg-hueso text-tinta",
       dot: "bg-tinta",
     },
     {
       key: "emergency",
-      label: "Fondo de emergencia",
-      hint: "Se guarda para tu trabajadora",
+      label: "Emergency fund",
+      hint: "Saved for your worker",
       amount: record.emergency,
       box: "border-success/30 bg-success/10 text-tinta",
       dot: "bg-success",
     },
     {
       key: "net",
-      label: "Le llega a tu trabajadora",
+      label: "Your worker receives",
       hint: "Transferencia neta",
       amount: record.net,
       box: "border-tinta bg-tinta text-hueso",
@@ -48,11 +48,11 @@ export function SplitPreview({
   return (
     <div
       className="space-y-3"
-      aria-label={`Desglose del pago de ${formatUsdc(record.gross)}`}
+      aria-label={`Breakdown of a ${formatUsdc(record.gross)} payment`}
     >
       {!compact && (
         <div className="flex items-baseline justify-between gap-3 rounded-2xl border border-tinta/10 bg-hueso px-4 py-3">
-          <span className="text-sm font-medium text-tinta/70">Sueldo</span>
+          <span className="text-sm font-medium text-tinta/70">Salary</span>
           <span className="text-lg font-bold tabular-nums text-tinta">
             {formatUsdc(record.gross)}
           </span>

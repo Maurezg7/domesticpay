@@ -47,7 +47,7 @@ export function formatUsdc(stroops: StroopAmount): string {
 export function usdcToStroops(usdc: string | number): bigint {
   const raw = typeof usdc === "number" ? String(usdc) : usdc.trim();
   if (!/^-?\d+(\.\d+)?$/.test(raw)) {
-    throw new Error("Monto en USDC inválido.");
+    throw new Error("Invalid USDC amount.");
   }
 
   const negative = raw.startsWith("-");
@@ -55,7 +55,7 @@ export function usdcToStroops(usdc: string | number): bigint {
   const [wholePart, fracPart = ""] = unsigned.split(".");
 
   if (fracPart.length > USDC_DECIMALS) {
-    throw new Error("El monto tiene demasiados decimales.");
+    throw new Error("The amount has too many decimal places.");
   }
 
   const whole = BigInt(wholePart);
@@ -86,10 +86,10 @@ export function formatPeriod(periodLedgers: number): string {
   const days = periodLedgers / LEDGERS_PER_DAY;
   if (days >= 1) {
     if (Number.isInteger(days))
-      return days === 1 ? "Cada día" : `Cada ${days} días`;
-    return `Aprox. cada ${Math.round(days)} días`;
+      return days === 1 ? "Every day" : `Every ${days} days`;
+    return `About every ${Math.round(days)} days`;
   }
   const minutes = Math.max(1, Math.round((periodLedgers * 5) / 60));
-  if (minutes < 60) return `Cada ${minutes} min (período de prueba)`;
-  return `Cada ${Math.round(minutes / 60)} h (período de prueba)`;
+  if (minutes < 60) return `Every ${minutes} min (test period)`;
+  return `Every ${Math.round(minutes / 60)} h (test period)`;
 }

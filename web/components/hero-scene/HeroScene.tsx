@@ -169,19 +169,19 @@ export default function HeroScene({ splits, labels, onReady, onFail }: Props) {
         <>
           <ScenePin
             pinRef={repaidRef}
-            title="Repago del adelanto"
+            title="Advance repayment"
             amount={labels.repaid}
             tone="ink"
           />
           <ScenePin
             pinRef={emergencyRef}
-            title="Fondo de emergencia"
+            title="Emergency fund"
             amount={labels.emergency}
             tone="money"
           />
           <ScenePin
             pinRef={netRef}
-            title="Neto a la trabajadora"
+            title="Net to the worker"
             amount={labels.net}
             tone="bone"
           />

@@ -30,10 +30,10 @@ async function loadDemo(): Promise<LandingDemo | null> {
       score: profile.score,
       tier: profile.tier,
       bars: [
-        { label: "Puntualidad", bps: profile.punctuality_bps },
-        { label: "Antigüedad", bps: profile.tenure_bps },
-        { label: "Repago", bps: profile.repayment_bps },
-        { label: "Ahorro", bps: profile.savings_bps },
+        { label: "Punctuality", bps: profile.punctuality_bps },
+        { label: "Tenure", bps: profile.tenure_bps },
+        { label: "Repayment", bps: profile.repayment_bps },
+        { label: "Savings", bps: profile.savings_bps },
       ],
       payment: {
         gross: stroopsToUsdc(payment.gross),

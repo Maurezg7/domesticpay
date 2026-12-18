@@ -28,7 +28,7 @@
 |---|---|---|
 | **Producto funcional** (Working Product) | 30 | `deposit_salary` hace repago + split + neto en una sola tx SEP-41 con USDC de testnet. Link a la tx en stellar.expert donde se ven las 2–3 transferencias. Cero simulaciones. Web usable de punta a punta. |
 | **Innovación** | 25 | Trabajadora con **smart account y passkey** (sin seed phrase, sin XLM para fees vía relayer). Adelanto auto-liquidable por diseño del contrato. |
-| **Encaje de mercado** (Market Fit) | 25 | Datos OIT del problema. **Pasaporte crediticio** público (`get_credit_profile`) que una microfinanciera puede consumir. Soporte multi-empleador (realidad del sector). UI en español. |
+| **Encaje de mercado** (Market Fit) | 25 | Datos OIT del problema. **Pasaporte crediticio** público (`get_credit_profile`) que una microfinanciera puede consumir. Soporte multi-empleador (realidad del sector). UI en inglés para los jurados (ADR-019). |
 | **Calidad de código** | 20 | Contrato modular, errores tipados, eventos, tests con cobertura de invariantes y casos borde, CI con `cargo test` + `clippy`, README claro, decisiones documentadas. |
 
 ## Novedades de Stellar 2026 que conviene mencionar (si se usan de verdad)

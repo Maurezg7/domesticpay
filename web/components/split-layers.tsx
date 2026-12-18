@@ -95,7 +95,7 @@ export function SplitLayers({
 
         <div
           className="dp-split-stage mt-6 space-y-3"
-          aria-label="Desglose en tres capas"
+          aria-label="Three-layer breakdown"
         >
           {layers.map((layer, index) => {
             const layerClass = `dp-split-layer-${index + 1}`;
@@ -152,9 +152,9 @@ export function SplitLayers({
         </div>
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-mist pt-4 text-xs text-ink/70">
-          <span>Si una parte falla, nada se mueve.</span>
+          <span>If any part fails, nothing moves.</span>
           <span className="dp-tnum font-semibold text-ink/80">
-            Bruto = repago + fondo + neto
+            Gross = repaid + fund + net
           </span>
         </div>
       </div>

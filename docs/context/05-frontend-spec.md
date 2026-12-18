@@ -13,7 +13,7 @@
 
 ## Idioma y tono
 
-UI en **español neutro latinoamericano** con tuteo ("tú"), frases cortas y sin jerga cripto.
+UI en **inglés** (ADR-019: la hackathon es internacional), frases cortas y sin jerga cripto. Antes era español con tuteo.
 Montos siempre en USDC con 2 decimales y su equivalente aproximado en moneda local como texto secundario (opcional, sin oráculo: fijo y marcado como "aprox.").
 
 ## Rutas y pantallas
@@ -81,6 +81,6 @@ RELAYER_API_KEY=...                            # solo servidor
 ## Criterios de calidad UI
 
 - Estados de carga y error en cada tx (pending → confirmada con link → error legible traducido desde el código de `Error`).
-- Mapear códigos de error del contrato a mensajes en español (tabla en `web/lib/errors.ts`).
+- Mapear códigos de error del contrato a mensajes claros en inglés (tabla en `web/lib/errors.ts`).
 - Accesible: contraste AA, botones ≥ 44px en mobile, `aria-live` en confirmaciones.
 - Nada de jerga: decir "fondo de emergencia", no "vault"; "código para cobrar", no "address".

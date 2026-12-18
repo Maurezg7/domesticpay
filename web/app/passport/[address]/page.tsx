@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { ScoreOrbit } from "@/components/score-orbit";
 import Link from "next/link";
 import type { CreditProfile } from "domesticpay";
 import { AnimeReveal } from "@/components/anime";
@@ -28,7 +29,7 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const { address } = await params;
   return {
-    title: `Pasaporte crediticio · ${address.slice(0, 6)}…${address.slice(-4)} — DomesticPay`,
+    title: `Credit passport · ${address.slice(0, 6)}…${address.slice(-4)} — DomesticPay`,
   };
 }
 
@@ -37,28 +38,28 @@ const TIER_INFO: Record<
   { label: string; hint: string; badge: string }
 > = {
   A: {
-    label: "Nivel A",
-    hint: "Historial excelente",
+    label: "Tier A",
+    hint: "Excellent history",
     badge: "border-coral/50 bg-coral text-ink",
   },
   B: {
-    label: "Nivel B",
-    hint: "Muy buen historial",
+    label: "Tier B",
+    hint: "Very good history",
     badge: "border-bone/30 bg-bone text-ink",
   },
   C: {
-    label: "Nivel C",
-    hint: "Historial en camino",
+    label: "Tier C",
+    hint: "History on track",
     badge: "border-coral/40 bg-coral/20 text-bone",
   },
   D: {
-    label: "Nivel D",
-    hint: "Historial inicial",
+    label: "Tier D",
+    hint: "Early history",
     badge: "border-bone/25 bg-bone/10 text-bone",
   },
   NEW: {
-    label: "Nuevo",
-    hint: "Aún sin historial suficiente",
+    label: "New",
+    hint: "Not enough history yet",
     badge: "border-bone/25 bg-ink-soft text-bone",
   },
 };
@@ -71,7 +72,7 @@ async function loadProfile(address: string): Promise<LoadResult> {
     return {
       ok: false,
       error:
-        "La dirección no es válida. Debe empezar con G y tener 56 caracteres.",
+        "That address is not valid. It must start with G and be 56 characters long.",
     };
   }
   try {
@@ -84,8 +85,8 @@ async function loadProfile(address: string): Promise<LoadResult> {
 
 function formatIssuedAt(timestamp: number | bigint): string {
   const millis = Number(timestamp) * 1000;
-  if (!Number.isFinite(millis) || millis <= 0) return "Fecha no disponible";
-  const formatted = new Intl.DateTimeFormat("es-419", {
+  if (!Number.isFinite(millis) || millis <= 0) return "Date unavailable";
+  const formatted = new Intl.DateTimeFormat("en-US", {
     dateStyle: "long",
     timeStyle: "short",
     timeZone: "UTC",
@@ -96,8 +97,8 @@ function formatIssuedAt(timestamp: number | bigint): string {
 /** Ledgers to whole days: a unit change for display, not a score input. */
 function tenureDetail(tenureLedgers: number): string {
   const days = Math.floor(tenureLedgers / LEDGERS_PER_DAY);
-  if (days < 1) return "Menos de un día desde el primer pago";
-  return `${days} ${days === 1 ? "día" : "días"} desde el primer pago (máximo a los 180)`;
+  if (days < 1) return "Less than a day since the first payment";
+  return `${days} ${days === 1 ? "day" : "days"} since the first payment (maxes out at 180)`;
 }
 
 function buildBars(profile: CreditProfile) {
@@ -106,33 +107,33 @@ function buildBars(profile: CreditProfile) {
 
   // All four components come straight from `get_credit_profile`: the client
   // never recomputes any part of the score.
-  const paymentsWord = profile.total_deposits === 1 ? "pago" : "pagos";
+  const paymentsWord = profile.total_deposits === 1 ? "payment" : "payments";
 
   return [
     {
-      label: "Puntualidad",
-      detail: `${profile.on_time_deposits} de ${profile.total_deposits} ${paymentsWord} a tiempo`,
+      label: "Punctuality",
+      detail: `${profile.on_time_deposits} of ${profile.total_deposits} ${paymentsWord} on time`,
       bps: clampBps(profile.punctuality_bps),
       color: "bg-ink",
     },
     {
-      label: "Antigüedad",
+      label: "Tenure",
       detail: tenureDetail(profile.tenure_ledgers),
       bps: clampBps(profile.tenure_bps),
       color: "bg-ink/45",
     },
     {
-      label: "Repago",
+      label: "Repayment",
       detail:
         profile.advances_taken === 0
-          ? "Sin adelantos pedidos"
-          : `${profile.advances_repaid} de ${profile.advances_taken} adelantos pagados`,
+          ? "No advances taken"
+          : `${profile.advances_repaid} of ${profile.advances_taken} advances repaid`,
       bps: clampBps(profile.repayment_bps),
       color: "bg-coral",
     },
     {
-      label: "Ahorro",
-      detail: `${stroopsToUsdc(profile.vault_balance)} USDC en tu fondo de emergencia`,
+      label: "Savings",
+      detail: `${stroopsToUsdc(profile.vault_balance)} USDC in the emergency fund`,
       bps: clampBps(profile.savings_bps),
       color: "bg-success",
     },
@@ -151,17 +152,17 @@ export default async function PassportPage({ params }: PageProps) {
           className="rounded-3xl border border-coral/40 bg-coral/10 p-8 dp-shadow-layered"
         >
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink">
-            Pasaporte crediticio
+            Credit passport
           </p>
           <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-ink">
-            No pudimos mostrar este pasaporte
+            We could not show this passport
           </h1>
           <p className="mt-4 leading-relaxed text-ink/80">{result.error}</p>
           <Link
             href="/"
             className="mt-6 inline-flex min-h-11 items-center rounded-xl border border-ink/20 bg-white px-5 py-2.5 text-sm font-semibold text-ink transition hover:border-coral hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
           >
-            Volver al inicio
+            Back to home
           </Link>
         </div>
       </main>
@@ -172,8 +173,8 @@ export default async function PassportPage({ params }: PageProps) {
   const tierKey =
     String(profile.tier).replace(/\0/g, "").trim().toUpperCase() || "NEW";
   const tier = TIER_INFO[tierKey] ?? {
-    label: `Nivel ${tierKey}`,
-    hint: "Datos del contrato",
+    label: `Tier ${tierKey}`,
+    hint: "Contract data",
     badge: "border-bone/25 bg-ink-soft text-bone",
   };
   const bars = buildBars(profile);
@@ -196,10 +197,10 @@ export default async function PassportPage({ params }: PageProps) {
               href="/"
               className="inline-flex min-h-11 items-center text-sm font-medium text-bone/75 transition hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
             >
-              ← Volver al inicio
+              ← Back to home
             </Link>
             <span className="rounded-full border border-bone/15 bg-ink-soft px-3.5 py-1.5 text-xs font-semibold text-bone/85">
-              Datos públicos · Stellar{" "}
+              Public data · Stellar{" "}
               {NETWORK === "testnet" ? "Testnet" : NETWORK}
             </span>
           </div>
@@ -234,36 +235,36 @@ export default async function PassportPage({ params }: PageProps) {
                       className="hidden print:block"
                     />
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-bone/70 print:text-ink/70">
-                      DomesticPay · Pasaporte crediticio
+                      DomesticPay · Credit passport
                     </p>
                   </div>
                   <h1 className="mt-2.5 text-3xl font-extrabold tracking-[-0.02em] text-bone sm:text-4xl print:text-ink">
-                    Historial verificable
+                    Verifiable history
                   </h1>
                   <p
                     className="mt-2 font-mono text-xs text-bone/60 print:text-ink/60"
                     title={address}
                   >
-                    Titular: {shortAddress}
+                    Holder: {shortAddress}
                   </p>
                 </div>
                 <div className="text-left sm:text-right">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-bone/50 print:text-ink/50">
-                    Modelo de score
+                    Score model
                   </p>
                   <p className="dp-tnum mt-1 text-sm font-semibold text-bone/85 print:text-ink">
-                    Versión {profile.version}
+                    Version {profile.version}
                   </p>
                 </div>
               </header>
 
               <section
-                aria-label="Score crediticio"
-                className="grid gap-6 py-8 sm:grid-cols-[1fr_auto] sm:items-end"
+                aria-label="Credit score"
+                className="grid gap-6 py-8 sm:grid-cols-[1fr_auto] sm:items-end lg:grid-cols-[auto_1fr_auto] lg:items-center"
               >
                 <div className="dp-z-36">
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-bone/60 print:text-ink/60">
-                    Score crediticio
+                    Credit score
                   </p>
                   <p className="dp-tnum mt-2 flex items-baseline gap-2.5">
                     <span className="text-7xl font-black leading-none tracking-[-0.03em] text-bone drop-shadow-[0_8px_20px_rgba(0,0,0,0.35)] sm:text-8xl print:text-ink print:drop-shadow-none">
@@ -274,6 +275,11 @@ export default async function PassportPage({ params }: PageProps) {
                     </span>
                   </p>
                 </div>
+                <ScoreOrbit
+                  score={profile.score}
+                  pillars={bars}
+                  className="dp-z-24 hidden lg:block print:hidden"
+                />
                 <div
                   className={`dp-z-24 rounded-2xl border px-6 py-4 text-center print:border-ink print:bg-bone print:text-ink ${tier.badge}`}
                 >
@@ -295,7 +301,7 @@ export default async function PassportPage({ params }: PageProps) {
 
               <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-bone/10 pt-4 text-xs text-bone/65 print:border-ink/15 print:text-ink/70 dp-z-14">
                 <span>
-                  Emitido en el ledger{" "}
+                  Issued at ledger{" "}
                   <span className="dp-tnum font-mono font-semibold text-bone print:text-ink">
                     {profile.issued_at_ledger}
                   </span>
@@ -311,9 +317,9 @@ export default async function PassportPage({ params }: PageProps) {
       <section className="bg-bone py-12 sm:py-16 print:bg-white print:py-6">
         <div className="dp-shell space-y-8 print:max-w-none print:px-0 xl:grid xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] xl:items-start xl:gap-8 xl:space-y-0">
           <article className="rounded-3xl border border-mist bg-white p-6 dp-shadow-layered sm:p-10 print:border-ink/20 print:shadow-none">
-            <section aria-label="Componentes del score">
+            <section aria-label="Score components">
               <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-ink/60">
-                Tus cuatro pilares
+                The four pillars
               </h2>
               <AnimeReveal
                 mode="bars"
@@ -353,27 +359,27 @@ export default async function PassportPage({ params }: PageProps) {
             </section>
 
             <section
-              aria-label="Métricas"
+              aria-label="Metrics"
               className="mt-10 border-t border-mist pt-8"
             >
               <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-ink/60">
-                Métricas del historial
+                History metrics
               </h2>
               <dl className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <div className="rounded-2xl border border-mist bg-bone p-4">
                   <dt className="text-xs font-medium text-ink/60">
-                    Pagos totales
+                    Total payments
                   </dt>
                   <dd className="dp-tnum mt-1 text-2xl font-bold text-ink">
                     {profile.total_deposits}
                   </dd>
                   <p className="mt-1 text-xs text-ink/60">
-                    {profile.on_time_deposits} a tiempo
+                    {profile.on_time_deposits} on time
                   </p>
                 </div>
                 <div className="rounded-2xl border border-mist bg-bone p-4">
                   <dt className="text-xs font-medium text-ink/60">
-                    Ingreso promedio
+                    Average income
                   </dt>
                   <dd className="dp-tnum mt-1 flex items-baseline gap-1 text-xl font-bold leading-tight text-ink sm:text-2xl">
                     <span>{stroopsToUsdc(profile.avg_income)}</span>
@@ -381,32 +387,32 @@ export default async function PassportPage({ params }: PageProps) {
                       USDC
                     </span>
                   </dd>
-                  <p className="mt-1 text-xs text-ink/60">por pago</p>
+                  <p className="mt-1 text-xs text-ink/60">per payment</p>
                 </div>
                 <div className="rounded-2xl border border-mist bg-bone p-4">
                   <dt className="text-xs font-medium text-ink/60">
-                    Empleadores activos
+                    Active employers
                   </dt>
                   <dd className="dp-tnum mt-1 text-2xl font-bold text-ink">
                     {profile.active_employers}
                   </dd>
                   <p className="mt-1 text-xs text-ink/60">
                     {profile.active_employers === 1
-                      ? "relación activa"
-                      : "relaciones activas"}
+                      ? "active employment"
+                      : "active employments"}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-mist bg-bone p-4">
                   <dt className="text-xs font-medium text-ink/60">
-                    Adelantos repagados
+                    Advances repaid
                   </dt>
                   <dd className="dp-tnum mt-1 text-2xl font-bold text-ink">
                     {profile.advances_repaid}
                   </dd>
                   <p className="mt-1 text-xs text-ink/60">
                     {profile.advances_taken > 0
-                      ? `de ${profile.advances_taken} pedidos`
-                      : "sin adelantos pedidos"}
+                      ? `of ${profile.advances_taken} taken`
+                      : "no advances taken"}
                   </p>
                 </div>
               </dl>
@@ -416,7 +422,7 @@ export default async function PassportPage({ params }: PageProps) {
           <section className="rounded-3xl border border-mist bg-white p-6 dp-shadow-layered sm:p-8 print:border-ink/20 print:shadow-none">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-xl font-bold text-ink">
-                Verifícalo tú mismo
+                Verify it yourself
               </h2>
               <a
                 href={EXPLORER_CONTRACT_URL}
@@ -424,21 +430,21 @@ export default async function PassportPage({ params }: PageProps) {
                 rel="noopener noreferrer"
                 className="inline-flex min-h-11 items-center text-sm font-semibold text-coral-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
               >
-                Ver contrato en stellar.expert ↗
+                View contract on stellar.expert ↗
               </a>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-ink/70">
-              Este pasaporte se lee directamente del contrato público de
-              DomesticPay en Stellar{" "}
-              {NETWORK === "testnet" ? "Testnet" : NETWORK}. No necesitas
-              iniciar sesión ni conectar ninguna cuenta. El score y el nivel los
-              calcula el contrato; esta página solo los muestra.
+              This passport is read straight from the public
+              DomesticPay contract on Stellar{" "}
+              {NETWORK === "testnet" ? "Testnet" : NETWORK}. No sign-in
+              or connected account needed. The contract computes the score and
+              the tier; this page only displays them.
             </p>
 
             <div className="mt-5 space-y-4 text-sm">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-ink/60">
-                  Contrato
+                  Contract
                 </p>
                 <code className="mt-1 block break-all rounded-xl border border-mist bg-bone px-3 py-2.5 font-mono text-xs text-ink">
                   {CONTRACT_ID}
@@ -447,7 +453,7 @@ export default async function PassportPage({ params }: PageProps) {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-ink/60">
-                    Función llamada
+                    Function called
                   </p>
                   <code className="mt-1 block rounded-xl border border-mist bg-bone px-3 py-2.5 font-mono text-xs text-ink">
                     get_credit_profile
@@ -455,7 +461,7 @@ export default async function PassportPage({ params }: PageProps) {
                 </div>
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-ink/60">
-                    Dirección de la trabajadora
+                    Worker address
                   </p>
                   <code className="mt-1 block break-all rounded-xl border border-mist bg-bone px-3 py-2.5 font-mono text-xs text-ink">
                     {address}
@@ -465,11 +471,11 @@ export default async function PassportPage({ params }: PageProps) {
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-semibold uppercase tracking-wide text-ink/60">
-                    Comando equivalente
+                    Equivalent command
                   </p>
                   <CopyButton
                     value={cliCommand}
-                    label="Copiar comando"
+                    label="Copy command"
                     className="print:hidden"
                   />
                 </div>

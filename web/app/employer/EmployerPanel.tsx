@@ -1,6 +1,7 @@
 "use client";
 
-import Image from "next/image";
+import { AppStage } from "@/components/app-stage";
+import { BrandMark } from "@/components/brand-mark";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { StrKey } from "domesticpay";
@@ -54,20 +55,20 @@ type ActionError = {
 };
 
 const STEP_LABEL: Record<TxStep, string> = {
-  preparing: "Preparando la operación…",
-  signing: "Firma en tu billetera…",
-  sending: "Enviando a la red…",
+  preparing: "Preparing the operation…",
+  signing: "Sign in your wallet…",
+  sending: "Sending to the network…",
 };
 
 // Pay periods in ledgers (~5 s each). On testnet the contract's minimum period
 // is 120 ledgers (~10 min) so a demo can go through several periods quickly.
 const PERIOD_OPTIONS = [
   ...(NETWORK === "testnet"
-    ? [{ ledgers: 120, label: "Cada 10 minutos (prueba en testnet)" }]
+    ? [{ ledgers: 120, label: "Every 10 minutes (testnet trial)" }]
     : []),
-  { ledgers: 7 * LEDGERS_PER_DAY, label: "Cada semana (7 días)" },
-  { ledgers: 15 * LEDGERS_PER_DAY, label: "Cada quincena (15 días)" },
-  { ledgers: 30 * LEDGERS_PER_DAY, label: "Cada mes (30 días)" },
+  { ledgers: 7 * LEDGERS_PER_DAY, label: "Weekly (7 days)" },
+  { ledgers: 15 * LEDGERS_PER_DAY, label: "Every two weeks (15 days)" },
+  { ledgers: 30 * LEDGERS_PER_DAY, label: "Monthly (30 days)" },
 ];
 
 const PRIMARY_BUTTON =
@@ -181,8 +182,8 @@ function pickDefaultWorker(
 
 function formatTimestamp(timestamp: bigint | number): string {
   const millis = Number(timestamp) * 1000;
-  if (!Number.isFinite(millis) || millis <= 0) return "Fecha no disponible";
-  return new Intl.DateTimeFormat("es-419", {
+  if (!Number.isFinite(millis) || millis <= 0) return "Date unavailable";
+  return new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(millis));
@@ -206,7 +207,7 @@ function TxLink({ hash }: { hash: string }) {
       rel="noopener noreferrer"
       className="inline-flex min-h-11 items-center text-sm font-semibold text-tinta underline decoration-tinta/30 underline-offset-4 transition hover:text-coral"
     >
-      Ver la transacción en stellar.expert ↗
+      View the transaction on stellar.expert ↗
     </a>
   );
 }
@@ -362,16 +363,16 @@ export function EmployerPanel() {
   let amountStroops: bigint | null = null;
   let salaryError: string | null = null;
   if (!salaryInput.trim()) {
-    salaryError = "Ingresa el monto del sueldo.";
+    salaryError = "Enter the salary amount.";
   } else {
     try {
       amountStroops = usdcToStroops(salaryInput);
       if (amountStroops <= 0n) {
-        salaryError = "El monto tiene que ser mayor a cero.";
+        salaryError = "The amount must be greater than zero.";
         amountStroops = null;
       }
     } catch {
-      salaryError = "Ingresa un monto válido (hasta 7 decimales).";
+      salaryError = "Enter a valid amount (up to 7 decimals).";
     }
   }
 
@@ -505,7 +506,7 @@ export function EmployerPanel() {
     const worker = parseWorkerInput(addWorkerInput);
     if (!worker) {
       setAddFormError(
-        "Ingresa un código para cobrar válido (empieza con G o C) o pega el link de invitación.",
+        "Enter a valid pay code (it starts with G or C) or paste the invite link.",
       );
       return;
     }
@@ -513,16 +514,16 @@ export function EmployerPanel() {
     try {
       salary = usdcToStroops(addSalaryInput);
     } catch {
-      setAddFormError("Ingresa un sueldo válido en USDC.");
+      setAddFormError("Enter a valid salary in USDC.");
       return;
     }
     if (salary <= 0n) {
-      setAddFormError("El sueldo tiene que ser mayor a cero.");
+      setAddFormError("The salary must be greater than zero.");
       return;
     }
     if (worker === address) {
       setAddFormError(
-        "La trabajadora no puede ser la misma persona que el empleador.",
+        "The worker cannot be the same account as the employer.",
       );
       return;
     }
@@ -552,7 +553,7 @@ export function EmployerPanel() {
       setAddSalaryInput("");
       setReceipt({
         kind: "add",
-        title: `Enviamos la oferta a ${shortAddress(worker)}. Falta que la acepte desde su app.`,
+        title: `Offer sent to ${shortAddress(worker)}. They still need to accept it from their app.`,
         hash,
       });
       const map = await fetchWorkersMap(address, nextAddresses);
@@ -585,7 +586,7 @@ export function EmployerPanel() {
       );
       setReceipt({
         kind: "pay",
-        title: "Pago confirmado",
+        title: "Payment confirmed",
         hash,
         payment: record,
       });
@@ -613,7 +614,7 @@ export function EmployerPanel() {
       );
       setReceipt({
         kind: "approve",
-        title: `Aprobaste un adelanto de ${formatUsdc(advance.amount)}`,
+        title: `You approved a ${formatUsdc(advance.amount)} advance`,
         hash,
       });
       await refreshAfterAction(address, worker);
@@ -636,7 +637,7 @@ export function EmployerPanel() {
       const { hash } = await rejectAdvance(address, worker, setActionStep);
       setReceipt({
         kind: "reject",
-        title: "Rechazaste la solicitud de adelanto",
+        title: "You declined the advance request",
         hash,
       });
       await refreshAfterAction(address, worker);
@@ -677,7 +678,7 @@ export function EmployerPanel() {
 
   function payButtonLabel(): string {
     if (actionKind === "pay" && actionStep) return STEP_LABEL[actionStep];
-    return "Pagar sueldo";
+    return "Pay salary";
   }
 
   const canPay =
@@ -693,31 +694,25 @@ export function EmployerPanel() {
     <main className="dp-shell flex-1 py-10">
       <div className="flex flex-col gap-2">
         <h1 className="text-3xl font-extrabold tracking-tight text-tinta sm:text-4xl">
-          Tu panel de pagos
+          Your payroll
         </h1>
         <p className="max-w-2xl leading-relaxed text-tinta/70">
-          Conecta tu billetera, paga el sueldo en una sola operación y revisa
-          los adelantos y el historial de tus trabajadoras.
+          Connect your wallet, pay the salary in one operation and keep track
+          of advances and your workers&apos; history.
         </p>
       </div>
 
       {!address ? (
-        <div className="mt-10 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] xl:gap-10">
+        <div className="mt-10 grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] xl:gap-12">
+          <div className="grid gap-6">
           <section className={CARD_CLASS}>
-            <Image
-              src="/brand/mark.svg"
-              alt=""
-              aria-hidden="true"
-              width={48}
-              height={35}
-              unoptimized
-            />
+            <BrandMark width={48} className="text-ink" />
             <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-tinta">
-              Conecta tu billetera
+              Connect your wallet
             </h2>
             <p className="mt-2 leading-relaxed text-tinta/70">
-              Usa Freighter en la red de prueba (testnet) para registrar a tus
-              trabajadoras, pagar sueldos y aprobar adelantos.
+              Use Freighter on the test network (testnet) to register your
+              workers, pay salaries and approve advances.
             </p>
             {walletError && (
               <p role="alert" className={`mt-4 ${ERROR_BOX}`}>
@@ -731,7 +726,7 @@ export function EmployerPanel() {
               className={`mt-6 ${PRIMARY_BUTTON}`}
             >
               {walletConnecting && <Spinner />}
-              {walletConnecting ? "Conectando…" : "Conectar billetera"}
+              {walletConnecting ? "Connecting…" : "Connect wallet"}
             </button>
           </section>
 
@@ -743,26 +738,26 @@ export function EmployerPanel() {
               id="pasos-titulo"
               className="text-xl font-extrabold tracking-tight text-tinta"
             >
-              Cómo funciona
+              How it works
             </h2>
-            <ol className="mt-6 grid gap-6 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+            <ol className="mt-6 grid gap-6 sm:grid-cols-3 md:grid-cols-1 2xl:grid-cols-3">
               {[
                 {
-                  title: "Registras la relación",
-                  text: "Pega el código para cobrar de tu trabajadora, su sueldo y cada cuánto le pagas.",
+                  title: "Register the employment",
+                  text: "Paste your worker's pay code, the salary and how often you pay.",
                 },
                 {
-                  title: "Ella la acepta",
-                  text: "Desde su app confirma la oferta. Sin su permiso nadie puede pagarle ni tocar su historial.",
+                  title: "She accepts it",
+                  text: "She confirms the offer from her app. Without her consent nobody can pay her or touch her history.",
                 },
                 {
-                  title: "Pagas en un solo paso",
-                  text: "Ves el desglose antes de firmar: adelanto, fondo de emergencia y neto, en la misma operación.",
+                  title: "Pay in one step",
+                  text: "See the breakdown before you sign: advance, emergency fund and net, in the same operation.",
                 },
               ].map((step, index) => (
                 <li
                   key={step.title}
-                  className="flex gap-4 sm:flex-col sm:gap-3 lg:flex-row xl:flex-col"
+                  className="flex gap-4 sm:flex-col sm:gap-3 md:flex-row 2xl:flex-col"
                 >
                   <span
                     aria-hidden="true"
@@ -780,6 +775,12 @@ export function EmployerPanel() {
               ))}
             </ol>
           </section>
+          </div>
+
+          <AppStage
+            variant="payroll"
+            className="hidden w-full max-w-[44rem] justify-self-center md:block lg:min-h-[38rem] 2xl:min-h-[42rem]"
+          />
         </div>
       ) : (
         <>
@@ -787,18 +788,11 @@ export function EmployerPanel() {
             <div className="flex flex-wrap items-start justify-between gap-6">
               <div className="flex items-start gap-4">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-tinta/10 bg-hueso">
-                  <Image
-                    src="/brand/mark.svg"
-                    alt=""
-                    aria-hidden="true"
-                    width={32}
-                    height={23}
-                    unoptimized
-                  />
+                  <BrandMark width={32} className="text-ink" />
                 </div>
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-tinta/50">
-                    Billetera conectada
+                    Connected wallet
                   </p>
                   <p
                     className="mt-1 font-mono text-sm font-semibold text-tinta"
@@ -814,19 +808,19 @@ export function EmployerPanel() {
               <div className="flex flex-wrap items-center gap-6">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-tinta/50">
-                    Saldo disponible
+                    Available balance
                   </p>
                   {balanceLoading ? (
                     <div className="mt-2 h-8 w-36 animate-pulse rounded-xl bg-tinta/10 motion-reduce:animate-none" />
                   ) : balanceError ? (
                     <p role="alert" className="mt-1 text-sm text-tinta/70">
-                      No pudimos leer tu saldo.{" "}
+                      We could not read your balance.{" "}
                       <button
                         type="button"
                         onClick={() => refreshBalance(address)}
                         className="font-semibold text-tinta underline underline-offset-2 hover:text-coral"
                       >
-                        Reintentar
+                        Try again
                       </button>
                     </p>
                   ) : balance !== null ? (
@@ -839,7 +833,7 @@ export function EmployerPanel() {
                   ) : null}
                   {balance === 0n && !balanceLoading && !balanceError && (
                     <p className="mt-1 text-xs text-tinta/60">
-                      Necesitas USDC de testnet para pagar sueldos.
+                      You need testnet USDC to pay salaries.
                     </p>
                   )}
                 </div>
@@ -849,7 +843,7 @@ export function EmployerPanel() {
                   disabled={busy}
                   className={SECONDARY_BUTTON}
                 >
-                  Desconectar
+                  Disconnect
                 </button>
               </div>
             </div>
@@ -859,7 +853,7 @@ export function EmployerPanel() {
             <aside className={`self-start ${CARD_CLASS}`}>
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-lg font-bold tracking-tight text-tinta">
-                  Mis trabajadoras
+                  My workers
                 </h2>
                 <button
                   type="button"
@@ -867,11 +861,11 @@ export function EmployerPanel() {
                   disabled={busy}
                   className="inline-flex min-h-11 items-center rounded-xl border border-tinta/15 px-3 text-sm font-semibold text-tinta transition hover:border-coral hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  + Agregar
+                  + Add
                 </button>
               </div>
               <p className="mt-1 text-sm text-tinta/60">
-                Guardadas en este dispositivo y verificadas en la cadena.
+                Saved on this device and verified on-chain.
               </p>
 
               {workersError && (
@@ -890,8 +884,8 @@ export function EmployerPanel() {
                   ))
                 ) : workerAddresses.length === 0 ? (
                   <p className="rounded-2xl border border-dashed border-tinta/20 px-4 py-5 text-sm leading-relaxed text-tinta/60">
-                    Todavía no agregaste trabajadoras. Registra a la primera
-                    para empezar a pagar su sueldo.
+                    You have not added any workers yet. Register the first
+                    one to start paying her salary.
                   </p>
                 ) : (
                   workerAddresses.map((worker) => {
@@ -923,31 +917,31 @@ export function EmployerPanel() {
                           ) : infoEmployment?.active &&
                             !infoEmployment.accepted ? (
                             <span className="rounded-full bg-warning/10 px-2 py-0.5 text-xs font-semibold text-[#7a4f08]">
-                              Por aceptar
+                              Awaiting acceptance
                             </span>
                           ) : infoEmployment?.active ? (
                             <span className="rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success-ink">
-                              Activa
+                              Active
                             </span>
                           ) : infoEmployment ? (
                             <span className="rounded-full bg-tinta/10 px-2 py-0.5 text-xs font-semibold text-tinta/60">
-                              Inactiva
+                              Inactive
                             </span>
                           ) : (
                             <span className="rounded-full bg-tinta/10 px-2 py-0.5 text-xs font-semibold text-tinta/60">
-                              Sin registro
+                              Not registered
                             </span>
                           )}
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-tinta/60">
                           {infoEmployment && (
                             <span>
-                              Sueldo {formatUsdc(infoEmployment.salary)}
+                              Salary {formatUsdc(infoEmployment.salary)}
                             </span>
                           )}
                           {hasPending && (
                             <span className="rounded-full bg-coral/15 px-2 py-0.5 font-semibold text-coral">
-                              Adelanto pendiente
+                              Pending advance
                             </span>
                           )}
                         </div>
@@ -964,11 +958,11 @@ export function EmployerPanel() {
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                       <h2 className="text-xl font-extrabold tracking-tight text-tinta">
-                        Agregar trabajadora
+                        Add a worker
                       </h2>
                       <p className="mt-1 max-w-xl text-sm leading-relaxed text-tinta/60">
-                        Pega su código para cobrar o el link de invitación. El
-                        registro queda guardado en la cadena.
+                        Paste their pay code or invite link. The
+                        registration is stored on-chain.
                       </p>
                     </div>
                     <button
@@ -977,7 +971,7 @@ export function EmployerPanel() {
                       disabled={busy}
                       className={SECONDARY_BUTTON}
                     >
-                      Cancelar
+                      Cancel
                     </button>
                   </div>
 
@@ -991,7 +985,7 @@ export function EmployerPanel() {
                         htmlFor="worker-address"
                         className="text-sm font-semibold text-tinta"
                       >
-                        Código para cobrar o link de invitación
+                        Pay code or invite link
                       </label>
                       <input
                         id="worker-address"
@@ -1000,7 +994,7 @@ export function EmployerPanel() {
                         onChange={(event) =>
                           setAddWorkerInput(event.target.value)
                         }
-                        placeholder="G... o https://…/worker?code=G..."
+                        placeholder="G... or https://…/worker?code=G..."
                         autoComplete="off"
                         spellCheck={false}
                         disabled={busy}
@@ -1014,7 +1008,7 @@ export function EmployerPanel() {
                           htmlFor="worker-salary"
                           className="text-sm font-semibold text-tinta"
                         >
-                          Sueldo por período (USDC)
+                          Salary per period (USDC)
                         </label>
                         <input
                           id="worker-salary"
@@ -1034,7 +1028,7 @@ export function EmployerPanel() {
                           htmlFor="worker-period"
                           className="text-sm font-semibold text-tinta"
                         >
-                          Período de pago
+                          Pay period
                         </label>
                         <select
                           id="worker-period"
@@ -1069,11 +1063,11 @@ export function EmployerPanel() {
                         {actionKind === "add" && actionStep && <Spinner />}
                         {actionKind === "add" && actionStep
                           ? STEP_LABEL[actionStep]
-                          : "Registrar trabajadora"}
+                          : "Register worker"}
                       </button>
                       <p className="text-xs text-tinta/50">
-                        Vas a firmar con tu billetera. No se cobra nada todavía:
-                        ella tiene que aceptar la oferta desde su app.
+                        You will sign with your wallet. Nothing is charged yet:
+                        she has to accept the offer from her app.
                       </p>
                     </div>
                   </form>
@@ -1086,21 +1080,13 @@ export function EmployerPanel() {
                   </div>
                 ) : (
                   <div className={`${CARD_CLASS} text-center sm:p-10`}>
-                    <Image
-                      src="/brand/mark.svg"
-                      alt=""
-                      aria-hidden="true"
-                      width={44}
-                      height={32}
-                      unoptimized
-                      className="mx-auto"
-                    />
+                    <BrandMark width={44} className="mx-auto text-ink" />
                     <h2 className="mt-4 text-xl font-extrabold tracking-tight text-tinta">
-                      Empieza con tu primera trabajadora
+                      Start with your first worker
                     </h2>
                     <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-tinta/60">
-                      Agrega su código para cobrar y su sueldo. Después vas a
-                      poder pagarle en un solo paso.
+                      Add their pay code and salary. Then you can pay
+                      them in a single step.
                     </p>
                     <button
                       type="button"
@@ -1108,7 +1094,7 @@ export function EmployerPanel() {
                       disabled={busy}
                       className={`mt-6 ${PRIMARY_BUTTON}`}
                     >
-                      Agregar trabajadora
+                      Add a worker
                     </button>
                   </div>
                 )
@@ -1147,7 +1133,7 @@ export function EmployerPanel() {
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div className="min-w-0">
                         <p className="text-xs font-semibold uppercase tracking-wide text-tinta/50">
-                          Trabajadora
+                          Worker
                         </p>
                         <h2
                           className="mt-1 font-mono text-lg font-bold tracking-tight text-tinta"
@@ -1163,19 +1149,19 @@ export function EmployerPanel() {
                         <span className="h-5 w-16 animate-pulse rounded-full bg-tinta/10 motion-reduce:animate-none" />
                       ) : employment?.active && !employment.accepted ? (
                         <span className="rounded-full bg-warning/10 px-2.5 py-1 text-xs font-semibold text-[#7a4f08]">
-                          Esperando que acepte
+                          Waiting for her to accept
                         </span>
                       ) : employment?.active ? (
                         <span className="rounded-full bg-success/10 px-2.5 py-1 text-xs font-semibold text-success-ink">
-                          Relación activa
+                          Active employment
                         </span>
                       ) : employment ? (
                         <span className="rounded-full bg-tinta/10 px-2.5 py-1 text-xs font-semibold text-tinta/60">
-                          Relación inactiva
+                          Inactive employment
                         </span>
                       ) : (
                         <span className="rounded-full bg-tinta/10 px-2.5 py-1 text-xs font-semibold text-tinta/60">
-                          Sin registro
+                          Not registered
                         </span>
                       )}
                     </div>
@@ -1192,23 +1178,23 @@ export function EmployerPanel() {
                     ) : employment ? (
                       <div className="mt-6 grid gap-4 sm:grid-cols-3">
                         <Metric
-                          label="Sueldo pactado"
+                          label="Agreed salary"
                           value={formatUsdc(employment.salary)}
                         />
                         <Metric
-                          label="Período de pago"
+                          label="Pay period"
                           value={formatPeriod(employment.period_ledgers)}
                         />
                         <Metric
-                          label="Pagos realizados"
+                          label="Payments made"
                           value={String(employment.deposits)}
                         />
                       </div>
                     ) : (
                       <div className={`mt-5 ${WARNING_BOX}`}>
                         <p>
-                          No encontramos una relación laboral registrada con
-                          esta persona en la cadena.
+                          We could not find a registered employment with
+                          this account on-chain.
                         </p>
                         <button
                           type="button"
@@ -1216,7 +1202,7 @@ export function EmployerPanel() {
                           disabled={busy}
                           className={`mt-3 ${SECONDARY_BUTTON}`}
                         >
-                          Quitar de la lista
+                          Remove from list
                         </button>
                       </div>
                     )}
@@ -1224,22 +1210,22 @@ export function EmployerPanel() {
                     {employment?.active && !employment.accepted && (
                       <div className={`mt-4 ${WARNING_BOX}`}>
                         <p className="font-semibold">
-                          Falta que ella acepte la relación laboral.
+                          She still needs to accept the employment.
                         </p>
                         <p className="mt-1">
-                          Para proteger su historial, nadie puede pagarle ni
-                          sumar a su pasaporte sin su permiso. Pídele que abra
-                          su app de trabajadora y acepte tu oferta; después vas
-                          a poder pagarle desde aquí.
+                          To protect her history, nobody can pay her or add
+                          to her passport without her consent. Ask her to open
+                          her worker app and accept your offer; then you can
+                          pay her from here.
                         </p>
                       </div>
                     )}
 
                     {employment && !employment.active && (
                       <p className={`mt-4 ${WARNING_BOX}`}>
-                        Esta relación está inactiva. Vuelve a registrarla desde
-                        &quot;Agregar&quot; para reactivarla y conservar su
-                        historial.
+                        This employment is inactive. Register it again from
+                        &quot;Add&quot; to reactivate it and keep her
+                        history.
                       </p>
                     )}
                   </div>
@@ -1249,14 +1235,14 @@ export function EmployerPanel() {
                       <div className="flex flex-wrap items-start justify-between gap-4">
                         <div>
                           <p className="text-xs font-semibold uppercase tracking-wide text-coral">
-                            Adelanto pendiente
+                            Pending advance
                           </p>
                           <p className="mt-1 text-2xl font-extrabold tabular-nums text-tinta">
                             {formatUsdc(pendingAdvance.amount)}
                           </p>
                           <p className="mt-1 max-w-xl text-sm leading-relaxed text-tinta/70">
-                            Tu trabajadora pidió este adelanto. Se descuenta
-                            solo de su próximo sueldo, sin intereses.
+                            Your worker requested this advance. It is deducted
+                            automatically from her next salary, interest-free.
                           </p>
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -1274,8 +1260,8 @@ export function EmployerPanel() {
                               <Spinner />
                             )}
                             {actionKind === "approve" && actionStep
-                              ? "Aprobando…"
-                              : "Aprobar"}
+                              ? "Approving…"
+                              : "Approve"}
                           </button>
                           <button
                             type="button"
@@ -1287,8 +1273,8 @@ export function EmployerPanel() {
                               <Spinner />
                             )}
                             {actionKind === "reject" && actionStep
-                              ? "Rechazando…"
-                              : "Rechazar"}
+                              ? "Declining…"
+                              : "Decline"}
                           </button>
                         </div>
                       </div>
@@ -1298,21 +1284,21 @@ export function EmployerPanel() {
                   {activeAdvance && activeAdvance.outstanding > 0n && (
                     <div className="rounded-2xl border border-tinta/10 bg-white px-5 py-4 text-sm text-tinta/70 shadow-sm">
                       <span className="font-semibold text-tinta">
-                        Adelanto activo:
+                        Active advance:
                       </span>{" "}
-                      quedan {formatUsdc(activeAdvance.outstanding)} por
-                      descontar de su próximo sueldo.
+                      {formatUsdc(activeAdvance.outstanding)} left to
+                      deduct from her next salary.
                     </div>
                   )}
 
                   {employment?.active && employment.accepted && (
                     <div className={CARD_CLASS}>
                       <h3 className="text-xl font-extrabold tracking-tight text-tinta">
-                        Pagar sueldo
+                        Pay salary
                       </h3>
                       <p className="mt-1 max-w-2xl text-sm leading-relaxed text-tinta/60">
-                        En una sola operación se descuenta el adelanto, se
-                        guarda el fondo de emergencia y se transfiere el resto.
+                        In one operation the advance is repaid, the emergency
+                        fund is set aside and the rest is transferred.
                       </p>
 
                       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
@@ -1321,7 +1307,7 @@ export function EmployerPanel() {
                             htmlFor="salary-amount"
                             className="text-sm font-semibold text-tinta"
                           >
-                            Monto a pagar (USDC)
+                            Amount to pay (USDC)
                           </label>
                           <div className="relative">
                             <input
@@ -1340,8 +1326,8 @@ export function EmployerPanel() {
                             </span>
                           </div>
                           <p className="mt-2 text-xs leading-relaxed text-tinta/60">
-                            Sueldo pactado: {formatUsdc(employment.salary)}.
-                            Puedes ajustar el monto de este pago.
+                            Agreed salary: {formatUsdc(employment.salary)}.
+                            You can adjust the amount of this payment.
                           </p>
                           {salaryError && (
                             <p role="alert" className={`mt-3 ${ERROR_BOX}`}>
@@ -1353,17 +1339,17 @@ export function EmployerPanel() {
                         <div>
                           <div className="flex items-center justify-between gap-3">
                             <h4 className="text-sm font-semibold text-tinta">
-                              Vista previa del split
+                              Split preview
                             </h4>
                             <span className="text-xs text-tinta/50">
-                              Calculada por el contrato
+                              Computed by the contract
                             </span>
                           </div>
                           <div className="mt-3">
                             {salaryError ? (
                               <div className="rounded-2xl border border-dashed border-tinta/20 px-4 py-5 text-sm text-tinta/60">
-                                Ingresa un monto válido para ver la vista
-                                previa.
+                                Enter a valid amount to see the
+                                preview.
                               </div>
                             ) : previewError ? (
                               <div role="alert" className={ERROR_BOX}>
@@ -1374,7 +1360,7 @@ export function EmployerPanel() {
                                   disabled={busy}
                                   className={`mt-3 ${SECONDARY_BUTTON}`}
                                 >
-                                  Reintentar
+                                  Try again
                                 </button>
                               </div>
                             ) : preview ? (
@@ -1393,8 +1379,8 @@ export function EmployerPanel() {
                             )}
                           </div>
                           <p className="mt-3 text-xs text-tinta/50">
-                            La vista previa es una simulación: todavía no sacás
-                            plata de tu billetera.
+                            The preview is a simulation: no money leaves your
+                            wallet yet.
                           </p>
                         </div>
                       </div>
@@ -1433,19 +1419,19 @@ export function EmployerPanel() {
                           className="mt-6 rounded-3xl border border-success/30 bg-success/5 p-5"
                         >
                           <p className="text-sm font-bold text-success-ink">
-                            ✓ Pago confirmado
+                            ✓ Payment confirmed
                           </p>
                           <p className="mt-1 text-xs text-tinta/60">
-                            Esto es lo que se ejecutó en la cadena:
+                            This is what ran on-chain:
                           </p>
                           <div className="mt-3">
                             <SplitPreview record={receipt.payment} compact />
                           </div>
                           {!receipt.payment.counted && (
                             <p className="mt-3 text-xs leading-relaxed text-tinta/70">
-                              Ya había un pago en este período: el dinero llegó,
-                              pero este pago extra no suma a su historial
-                              crediticio. Solo cuenta un pago por período.
+                              There was already a payment this period: the money arrived,
+                              but this extra payment does not count toward her credit
+                              history. Only one payment per period counts.
                             </p>
                           )}
                           <TxLink hash={receipt.hash} />
@@ -1457,11 +1443,11 @@ export function EmployerPanel() {
                   <div className={CARD_CLASS}>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <h3 className="text-xl font-extrabold tracking-tight text-tinta">
-                        Historial de pagos
+                        Payment history
                       </h3>
                       <span className="text-xs text-tinta/50">
                         {workerHistory.length}{" "}
-                        {workerHistory.length === 1 ? "pago" : "pagos"}
+                        {workerHistory.length === 1 ? "payment" : "payments"}
                       </span>
                     </div>
 
@@ -1483,26 +1469,18 @@ export function EmployerPanel() {
                           disabled={busy}
                           className={`mt-3 ${SECONDARY_BUTTON}`}
                         >
-                          Reintentar
+                          Try again
                         </button>
                       </div>
                     ) : workerHistory.length === 0 ? (
                       <div className="mt-4 rounded-2xl border border-dashed border-tinta/20 px-5 py-8 text-center">
-                        <Image
-                          src="/brand/mark.svg"
-                          alt=""
-                          aria-hidden="true"
-                          width={36}
-                          height={26}
-                          unoptimized
-                          className="mx-auto"
-                        />
+                        <BrandMark width={36} className="mx-auto text-ink" />
                         <p className="mt-3 text-sm font-semibold text-tinta">
-                          Todavía no hay pagos con esta trabajadora
+                          No payments with this worker yet
                         </p>
                         <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-tinta/60">
-                          Paga su primer sueldo para empezar a construir su
-                          historial.
+                          Pay her first salary to start building her
+                          history.
                         </p>
                       </div>
                     ) : (
@@ -1525,11 +1503,11 @@ export function EmployerPanel() {
                                         : "bg-warning/10 text-[#7a4f08]"
                                     }`}
                                   >
-                                    {record.on_time ? "A tiempo" : "Tarde"}
+                                    {record.on_time ? "On time" : "Late"}
                                   </span>
                                 ) : (
                                   <span className="rounded-full bg-tinta/10 px-2 py-0.5 text-xs font-semibold text-tinta/70">
-                                    Pago extra · no suma
+                                    Extra payment · not counted
                                   </span>
                                 )}
                               </div>
@@ -1540,7 +1518,7 @@ export function EmployerPanel() {
                             <dl className="mt-2 grid gap-2 text-xs sm:grid-cols-3">
                               <div>
                                 <dt className="text-tinta/50">
-                                  Adelanto descontado
+                                  Advance repaid
                                 </dt>
                                 <dd className="mt-0.5 font-semibold tabular-nums text-tinta">
                                   {formatUsdc(record.repaid)}
@@ -1548,7 +1526,7 @@ export function EmployerPanel() {
                               </div>
                               <div>
                                 <dt className="text-tinta/50">
-                                  Fondo de emergencia
+                                  Emergency fund
                                 </dt>
                                 <dd className="mt-0.5 font-semibold tabular-nums text-coral">
                                   {formatUsdc(record.emergency)}
@@ -1556,7 +1534,7 @@ export function EmployerPanel() {
                               </div>
                               <div>
                                 <dt className="text-tinta/50">
-                                  Le llegó a tu trabajadora
+                                  Your worker received
                                 </dt>
                                 <dd className="mt-0.5 font-semibold tabular-nums text-tinta">
                                   {formatUsdc(record.net)}

@@ -12,14 +12,14 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "DomesticPay — Del trabajo informal al historial crediticio verificable",
+  title: "DomesticPay — From informal work to verifiable credit history",
   description:
-    "DomesticPay convierte el pago del sueldo de trabajadoras del hogar en un historial verificable, con fondo de emergencia y adelantos sin intereses.",
+    "DomesticPay turns every domestic worker's paycheck into a verifiable credit history, with an emergency fund and interest-free salary advances.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es" className={inter.variable}>
+    <html lang="en" className={inter.variable}>
       <body className="flex min-h-screen flex-col bg-hueso font-sans text-tinta antialiased">
         <SiteHeader />
         <div className="flex flex-1 flex-col">{children}</div>

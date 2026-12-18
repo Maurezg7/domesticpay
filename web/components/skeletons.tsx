@@ -2,7 +2,7 @@ export function PassportSkeleton() {
   return (
     <main
       aria-busy="true"
-      aria-label="Cargando pasaporte crediticio"
+      aria-label="Loading credit passport"
       className="flex-1"
     >
       <section className="bg-ink pb-16 pt-10 text-bone sm:pb-20 sm:pt-12">

@@ -1,9 +1,17 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { BrandMark } from "@/components/brand-mark";
+import { CONTRACT_ID, EXPLORER_CONTRACT_URL } from "@/lib/contract";
 import { DEMO_WORKER } from "@/lib/demo";
 
 // Inline 24px stroke icons: no icon library, a few hundred bytes in total.
@@ -56,105 +64,191 @@ const NAV = [
   {
     href: "/employer",
     match: "/employer",
-    label: "Empleador/a",
-    short: "Pagar",
+    label: "Employer",
+    short: "Pay",
     icon: ICONS.employer,
   },
   {
     href: "/worker",
     match: "/worker",
-    label: "Trabajadora",
-    short: "Cobrar",
+    label: "Worker",
+    short: "Get paid",
     icon: ICONS.worker,
   },
   {
     href: `/passport/${DEMO_WORKER}`,
     match: "/passport",
-    label: "Pasaporte",
-    short: "Pasaporte",
+    label: "Passport",
+    short: "Passport",
     icon: ICONS.passport,
-    title: "Ver un pasaporte crediticio real de ejemplo",
+    title: "See a real sample credit passport",
   },
 ] as const;
+
+type Pill = { x: number; w: number } | null;
+
+// useLayoutEffect warns during server rendering; the header renders on the server too.
+const useIsoLayoutEffect =
+  typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export function SiteHeader() {
   const pathname = usePathname() ?? "/";
   const [scrolled, setScrolled] = useState(false);
+  const [active, setActive] = useState<Pill>(null);
+  const [hover, setHover] = useState<Pill>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const linkRefs = useRef<Array<HTMLAnchorElement | null>>([]);
+  const progressRef = useRef<HTMLSpanElement>(null);
 
+  const activeIndex = NAV.findIndex(
+    (item) =>
+      pathname === item.match || pathname.startsWith(`${item.match}/`),
+  );
+
+  // Scroll state + reading progress, batched into one frame per scroll burst.
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    onScroll();
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const y = window.scrollY;
+      setScrolled(y > 12);
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = max > 0 ? Math.min(1, y / max) : 0;
+      progressRef.current?.style.setProperty("--dp-progress", String(progress));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, []);
+
+  const measure = useCallback((index: number): Pill => {
+    const el = linkRefs.current[index];
+    const list = listRef.current;
+    if (!el || !list) return null;
+    // Measure against the list itself: each link's offsetParent is its <li>.
+    const listBox = list.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return { x: box.left - listBox.left - list.clientLeft, w: box.width };
+  }, []);
+
+  // The active pill slides to the current route and follows layout changes.
+  useIsoLayoutEffect(() => {
+    const place = () => setActive(activeIndex >= 0 ? measure(activeIndex) : null);
+    place();
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(place);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [activeIndex, measure]);
 
   return (
     <header
-      className={`sticky top-0 z-40 border-b bg-bone/95 backdrop-blur-sm transition-[box-shadow,border-color] duration-300 print:hidden ${
-        scrolled
-          ? "border-mist shadow-[0_1px_0_rgba(15,27,45,0.04),0_8px_24px_-12px_rgba(15,27,45,0.18)]"
-          : "border-transparent"
-      }`}
+      data-scrolled={scrolled ? "true" : "false"}
+      className="dp-header sticky top-0 z-40 print:hidden"
     >
-      <div className="dp-shell flex items-center justify-between gap-2 py-1.5 sm:py-2.5">
-        <Link
-          href="/"
-          aria-label="DomesticPay, inicio"
-          className="group inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl pr-1 text-base font-extrabold tracking-tight text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral sm:text-lg"
-        >
-          <Image
-            src="/brand/mark.svg"
-            alt=""
-            aria-hidden="true"
-            width={42}
-            height={31}
-            unoptimized
-            priority
-            className="h-auto w-9 transition-transform duration-300 ease-out group-hover:-translate-y-0.5 sm:w-[42px]"
-          />
-          <span>DomesticPay</span>
-        </Link>
-
-        <div className="flex items-center gap-2 sm:gap-3">
-          <span
-            className="hidden items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-xs font-semibold text-success-ink lg:inline-flex"
-            title="Los datos se leen en vivo del contrato en Stellar Testnet"
+      <div className="dp-header-bar">
+        <div className="dp-shell dp-header-inner flex items-center justify-between gap-2">
+          <Link
+            href="/"
+            aria-label="DomesticPay, home"
+            className="dp-brand group inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl pr-1 text-base font-extrabold tracking-tight text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral sm:text-lg"
           >
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
+            <span className="dp-brand-tile">
+              <BrandMark
+                width={42}
+                className="h-auto w-8 text-ink sm:w-9"
+                accentClassName="dp-brand-accent"
+              />
             </span>
-            Testnet en vivo
-          </span>
+            <span className="dp-brand-word">DomesticPay</span>
+          </Link>
 
-          <nav aria-label="Principal">
-            <ul className="flex items-center gap-0.5 sm:gap-1">
-              {NAV.map((item) => {
-                const active =
-                  pathname === item.match ||
-                  pathname.startsWith(`${item.match}/`);
-                return (
-                  <li key={item.match}>
-                    <Link
-                      href={item.href}
-                      title={"title" in item ? item.title : undefined}
-                      aria-current={active ? "page" : undefined}
-                      className={`flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-[11px] font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral sm:min-w-0 sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${
-                        active
-                          ? "bg-ink text-bone"
-                          : "text-ink/75 hover:bg-coral/12 hover:text-coral-ink"
-                      }`}
-                    >
-                      {item.icon}
-                      <span className="sm:hidden">{item.short}</span>
-                      <span className="hidden sm:inline">{item.label}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <a
+              href={EXPLORER_CONTRACT_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="dp-live-badge hidden items-center gap-2 rounded-full border border-success/30 bg-success/10 px-3 py-1.5 text-xs font-semibold text-success-ink transition-colors hover:border-success/60 hover:bg-success/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral md:inline-flex"
+              title={`Data is read live from contract ${CONTRACT_ID} on Stellar Testnet`}
+            >
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
+              </span>
+              Live on testnet
+              <span aria-hidden="true" className="hidden text-success-ink/70 xl:inline">
+                ↗
+              </span>
+            </a>
+
+            <nav aria-label="Main">
+              <ul
+                ref={listRef}
+                onPointerLeave={() => setHover(null)}
+                className="dp-nav relative flex items-center gap-0.5 rounded-2xl p-1 sm:gap-1"
+              >
+                {/* Hover ghost and active pill: two layers that glide between items. */}
+                <span
+                  aria-hidden="true"
+                  className="dp-nav-ghost"
+                  style={{
+                    opacity: hover && !(active && hover.x === active.x) ? 1 : 0,
+                    transform: `translateX(${hover?.x ?? active?.x ?? 0}px)`,
+                    width: hover?.w ?? active?.w ?? 0,
+                  }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="dp-nav-pill"
+                  style={{
+                    opacity: active ? 1 : 0,
+                    transform: `translateX(${active?.x ?? 0}px)`,
+                    width: active?.w ?? 0,
+                  }}
+                />
+                {NAV.map((item, index) => {
+                  const isActive = index === activeIndex;
+                  return (
+                    <li key={item.match} className="relative z-10">
+                      <Link
+                        ref={(el) => {
+                          linkRefs.current[index] = el;
+                        }}
+                        href={item.href}
+                        title={"title" in item ? item.title : undefined}
+                        aria-current={isActive ? "page" : undefined}
+                        onPointerEnter={() => setHover(measure(index))}
+                        onFocus={() => setHover(measure(index))}
+                        onBlur={() => setHover(null)}
+                        className={`dp-nav-link flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-[11px] font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral sm:min-w-0 sm:flex-row sm:gap-2 sm:px-3.5 sm:text-sm ${
+                          isActive ? "text-bone" : "text-ink/75 hover:text-ink"
+                        }`}
+                      >
+                        <span className="dp-nav-icon">{item.icon}</span>
+                        <span className="whitespace-nowrap sm:hidden">{item.short}</span>
+                        <span className="hidden sm:inline">{item.label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          </div>
         </div>
+        <span
+          ref={progressRef}
+          aria-hidden="true"
+          className="dp-header-progress"
+        />
       </div>
     </header>
   );

@@ -33,7 +33,7 @@ que se cobran solos en el próximo pago.
 6. **El token es fijo** (se pasa en el constructor). Nunca aceptes la dirección del token como parámetro de una función.
 7. **No inventes direcciones, hashes ni versiones.** Si necesitás un valor de testnet (wasm hash de smart account, verifier, etc.),
    buscalo en la documentación oficial o pedíselo al humano. Ver `docs/context/08-stack-and-versions.md`.
-8. **Código y README en inglés; interfaz de usuario en español** (mercado objetivo: LATAM). Comentarios en inglés.
+8. **Código, README e interfaz de usuario en inglés** (la hackathon es internacional; ver ADR-019). Comentarios en inglés.
 9. **Tests antes de deploy.** `cargo test` en verde es condición para desplegar una nueva versión.
 10. **Commits frecuentes** con mensajes convencionales (`feat(contract): ...`, `test: ...`, `feat(web): ...`).
 

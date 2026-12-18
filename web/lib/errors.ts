@@ -1,33 +1,33 @@
 // Maps the DomesticPay contract `Error` enum (contracts/domesticpay/src/errors.rs)
-// to user-friendly Spanish messages.
+// to user-friendly messages.
 export const CONTRACT_ERRORS: Record<number, string> = {
-  1: "El monto no es válido. Tiene que ser mayor a cero.",
-  2: "El período de pago no es válido.",
-  3: "El empleador y la trabajadora no pueden ser la misma persona.",
-  4: "Ya existe una relación laboral registrada con esta persona.",
-  5: "No encontramos una relación laboral entre estas dos personas.",
-  6: "Esta relación laboral está inactiva.",
-  7: "El porcentaje para el fondo de emergencia está fuera del rango permitido.",
-  8: "Ya hay un adelanto pendiente o activo con este empleador.",
-  9: "No hay un adelanto pendiente para procesar.",
-  10: "El monto supera tu límite de adelanto disponible.",
-  11: "Todavía no tienes historial suficiente para pedir un adelanto.",
-  12: "No tienes saldo suficiente en tu fondo de emergencia.",
-  13: "La configuración del contrato no es válida.",
-  14: "La trabajadora todavía no aceptó esta relación laboral. Pídele que la acepte desde su app.",
-  15: "Esta trabajadora tiene demasiadas ofertas pendientes. Pídele que acepte o rechace alguna.",
-  16: "No hay una oferta pendiente de este empleador/a.",
+  1: "That amount is not valid. It must be greater than zero.",
+  2: "That pay period is not valid.",
+  3: "The employer and the worker cannot be the same account.",
+  4: "You already have an employment registered with this person.",
+  5: "We could not find an employment between these two accounts.",
+  6: "This employment is inactive.",
+  7: "The emergency fund percentage is outside the allowed range.",
+  8: "There is already a pending or active advance with this employer.",
+  9: "There is no pending advance to process.",
+  10: "The amount is above your available advance limit.",
+  11: "You do not have enough history to request an advance yet.",
+  12: "Your emergency fund does not have enough balance.",
+  13: "The contract configuration is not valid.",
+  14: "The worker has not accepted this employment yet. Ask them to accept it from their app.",
+  15: "This worker has too many pending offers. Ask them to accept or decline one.",
+  16: "There is no pending offer from this employer.",
 };
 
 const GENERIC_ERROR =
-  "No pudimos completar la operación. Inténtalo de nuevo en unos minutos.";
+  "We could not complete the operation. Please try again in a few minutes.";
 
 // The USDC Stellar Asset Contract reports its own `Error(Contract, #N)` codes, which collide
 // with ours (SAC #10 is an insufficient balance, not our AdvanceLimitExceeded). A failed
 // token transfer leaves these markers in the host's diagnostic log.
 const TOKEN_ERRORS: Record<number, string> = {
-  10: "No tienes USDC suficiente en tu billetera para esta operación.",
-  13: "La cuenta que recibe no tiene habilitado USDC (falta la trustline).",
+  10: "You do not have enough USDC in your wallet for this operation.",
+  13: "The receiving account cannot hold USDC yet (missing trustline).",
 };
 
 function isTokenError(message: string): boolean {
@@ -47,7 +47,7 @@ export function getContractErrorCode(error: unknown): number | null {
   return Number.isInteger(code) ? code : null;
 }
 
-/** Turns any thrown error into a readable Spanish message. */
+/** Turns any thrown error into a readable message. */
 export function contractErrorMessage(error: unknown): string {
   const code = getContractErrorCode(error);
   const message = error instanceof Error ? error.message : String(error ?? "");

@@ -18,12 +18,12 @@ export function SiteFooter() {
             <p className="text-lg font-bold text-bone">DomesticPay</p>
           </div>
           <p className="mt-1.5 max-w-sm text-sm text-bone/65">
-            Del trabajo informal al historial crediticio verificable.
+            From informal work to verifiable credit history.
           </p>
         </div>
         <div className="max-w-xl text-sm">
           <p className="font-semibold text-bone/90">
-            Contrato público en Stellar{" "}
+            Public contract on Stellar{" "}
             {NETWORK === "testnet" ? "Testnet" : NETWORK}
           </p>
           <code className="mt-1 block break-all font-mono text-xs text-coral">
@@ -35,7 +35,7 @@ export function SiteFooter() {
             rel="noopener noreferrer"
             className="mt-2 inline-flex min-h-11 items-center gap-1 font-medium text-coral underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
           >
-            Ver contrato en stellar.expert
+            View contract on stellar.expert
             <span aria-hidden="true">↗</span>
           </a>
         </div>

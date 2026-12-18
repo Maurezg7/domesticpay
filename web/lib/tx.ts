@@ -131,7 +131,7 @@ export function actionErrorMessage(error: unknown): string {
     return contractErrorMessage(error);
   }
   if (isUserRejection(error)) {
-    return "Cancelaste la operación en tu billetera.";
+    return "You cancelled the operation in your wallet.";
   }
   const message = (
     error instanceof Error ? error.message : String(error ?? "")
@@ -141,7 +141,7 @@ export function actionErrorMessage(error: unknown): string {
     message.includes("is not available") ||
     message.includes("not installed")
   ) {
-    return "No encontramos Freighter. Instala la billetera y recarga la página.";
+    return "We could not find Freighter. Install the wallet and reload the page.";
   }
   return contractErrorMessage(error);
 }

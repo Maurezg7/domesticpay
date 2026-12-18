@@ -10,7 +10,7 @@ type CopyButtonProps = {
 
 export function CopyButton({
   value,
-  label = "Copiar",
+  label = "Copy",
   className = "",
 }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
@@ -43,7 +43,7 @@ export function CopyButton({
       onClick={handleCopy}
       className={`inline-flex min-h-11 items-center gap-2 rounded-xl border border-mist bg-bone px-4 py-2 text-xs font-semibold text-ink transition hover:border-coral hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral ${className}`}
     >
-      <span aria-live="polite">{copied ? "Copiado ✓" : label}</span>
+      <span aria-live="polite">{copied ? "Copied ✓" : label}</span>
     </button>
   );
 }

@@ -564,3 +564,345 @@ h3 {
     display: block;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Site header: full-width bar at the top, floating glass capsule once */
+/* the page scrolls (tablet and up), sliding active pill, hover ghost  */
+/* and a coral reading-progress line.                                  */
+/* ------------------------------------------------------------------ */
+.dp-header {
+  --dp-header-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dp-header-bar {
+  position: relative;
+  background: color-mix(in oklab, var(--color-bone) 94%, transparent);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  border-bottom: 1px solid transparent;
+  transition:
+    margin 420ms var(--dp-header-ease),
+    border-radius 420ms var(--dp-header-ease),
+    box-shadow 420ms var(--dp-header-ease),
+    border-color 300ms ease,
+    background-color 300ms ease;
+}
+.dp-header-inner {
+  padding-block: 0.375rem;
+  transition: padding 420ms var(--dp-header-ease);
+}
+@media (min-width: 640px) {
+  .dp-header-inner {
+    padding-block: 0.75rem;
+  }
+}
+.dp-header[data-scrolled="true"] .dp-header-bar {
+  border-bottom-color: var(--color-mist);
+  box-shadow:
+    0 1px 0 rgb(11 22 38 / 0.04),
+    0 10px 30px -16px rgb(11 22 38 / 0.28);
+}
+@media (min-width: 768px) {
+  .dp-header[data-scrolled="true"] .dp-header-bar {
+    margin: 0.6rem clamp(0.75rem, 2.2vw, 3rem) 0;
+    border: 1px solid color-mix(in oklab, var(--color-ink) 9%, transparent);
+    border-radius: 1.4rem;
+    background: color-mix(in oklab, white 72%, transparent);
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.7) inset,
+      0 18px 50px -22px rgb(11 22 38 / 0.38),
+      0 4px 14px -8px rgb(11 22 38 / 0.18);
+  }
+  .dp-header[data-scrolled="true"] .dp-header-inner {
+    padding-block: 0.4rem;
+    padding-inline: clamp(0.75rem, 1.6vw, 1.75rem);
+  }
+}
+
+/* Brand: the mark sits on a soft tile that tilts and lights up on hover. */
+.dp-brand-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.9rem;
+  padding: 0.3rem 0.35rem;
+  transition:
+    transform 500ms var(--dp-header-ease),
+    background-color 300ms ease,
+    box-shadow 300ms ease;
+}
+.dp-brand-accent {
+  transition: transform 500ms var(--dp-header-ease);
+}
+.dp-brand:hover .dp-brand-tile,
+.dp-brand:focus-visible .dp-brand-tile {
+  transform: perspective(300px) rotateX(10deg) rotateY(-14deg) translateY(-1px);
+  background: white;
+  box-shadow: 0 10px 22px -12px rgb(11 22 38 / 0.45);
+}
+.dp-brand:hover .dp-brand-accent,
+.dp-brand:focus-visible .dp-brand-accent {
+  transform: translate(14px, -14px);
+}
+/* Wordmark keeps currentColor (forced dark modes recolor it); a coral line grows on hover. */
+.dp-brand-word {
+  position: relative;
+}
+.dp-brand-word::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-coral);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 500ms var(--dp-header-ease);
+}
+.dp-brand:hover .dp-brand-word::after,
+.dp-brand:focus-visible .dp-brand-word::after {
+  transform: scaleX(1);
+}
+
+/* Nav: one inked pill that glides to the active route, one ghost for hover. */
+.dp-nav {
+  background: color-mix(in oklab, var(--color-ink) 4%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-ink) 6%, transparent);
+}
+.dp-nav-pill,
+.dp-nav-ghost {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  left: 0;
+  border-radius: 0.8rem;
+  pointer-events: none;
+  transition:
+    transform 460ms var(--dp-header-ease),
+    width 460ms var(--dp-header-ease),
+    opacity 220ms ease;
+}
+.dp-nav-pill {
+  background: var(--color-ink);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.12) inset,
+    0 8px 18px -8px rgb(11 22 38 / 0.55);
+}
+.dp-nav-ghost {
+  background: color-mix(in oklab, var(--color-coral) 14%, transparent);
+}
+.dp-nav-icon {
+  display: inline-flex;
+  transition: transform 360ms var(--dp-header-ease);
+}
+.dp-nav-link:hover .dp-nav-icon {
+  transform: translateY(-2px) rotate(-6deg) scale(1.08);
+}
+.dp-nav-link[aria-current="page"] .dp-nav-icon {
+  color: var(--color-coral);
+}
+
+/* Reading progress: a hairline of coral along the bottom edge. */
+.dp-header-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  transform-origin: 0 50%;
+  transform: scaleX(var(--dp-progress, 0));
+  background: linear-gradient(90deg, var(--color-coral), #f59a6b);
+  border-radius: 2px;
+  opacity: 0.9;
+}
+.dp-header[data-scrolled="true"] .dp-header-progress {
+  left: 1.25rem;
+  right: 1.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-header-bar,
+  .dp-header-inner,
+  .dp-brand-tile,
+  .dp-brand-accent,
+  .dp-brand-word::after,
+  .dp-nav-pill,
+  .dp-nav-ghost,
+  .dp-nav-icon {
+    transition: none;
+  }
+}
+
+/* Forced colors (Windows high contrast): keep the active route visible. */
+@media (forced-colors: active) {
+  .dp-nav-pill {
+    background: Highlight;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* App stages: decorative CSS-3D scenes for the empty side of app      */
+/* screens on tablets and monitors. Pointer tilt via --px/--py.        */
+/* ------------------------------------------------------------------ */
+.dp-stage {
+  --px: 0;
+  --py: 0;
+  position: relative;
+  isolation: isolate;
+  perspective: 1600px;
+  perspective-origin: 50% 40%;
+  min-height: 34rem;
+}
+.dp-stage-glow {
+  position: absolute;
+  inset: 6% 4% 14%;
+  z-index: -1;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side at 35% 40%, rgb(240 96 63 / 0.16), transparent 70%),
+    radial-gradient(closest-side at 70% 65%, rgb(18 163 107 / 0.14), transparent 70%);
+  filter: blur(8px);
+}
+.dp-stage-rig {
+  position: absolute;
+  inset: 8% 10% 14% 6%;
+  transform-style: preserve-3d;
+  transform: rotateX(calc(16deg - var(--py) * 6deg)) rotateY(calc(-22deg + var(--px) * 9deg))
+    rotateZ(2deg);
+  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dp-stage-float {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: dp-stage-float 9s ease-in-out infinite;
+}
+.dp-stage-layer {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  transform-style: preserve-3d;
+  transform: translateZ(var(--z)) rotateZ(var(--r));
+  animation: dp-stage-bob 6s ease-in-out var(--delay) infinite;
+}
+.dp-stage-card {
+  border-radius: 1.25rem;
+  border-width: 1px;
+  padding: 1rem 1.1rem;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.25) inset,
+    0 30px 50px -24px rgb(11 22 38 / 0.5);
+}
+.dp-stage-step {
+  display: inline-flex;
+  height: 1.9rem;
+  width: 1.9rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.dp-stage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+  border-radius: 999px;
+  border: 1px solid var(--color-mist);
+  background: rgb(255 255 255 / 0.92);
+  padding: 0.45rem 0.9rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  box-shadow: 0 16px 30px -18px rgb(11 22 38 / 0.5);
+}
+.dp-coin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-weight: 900;
+  color: white;
+  box-shadow:
+    inset -4px -6px 10px rgb(0 0 0 / 0.22),
+    inset 4px 5px 8px rgb(255 255 255 / 0.45),
+    0 18px 30px -14px rgb(11 22 38 / 0.55);
+}
+.dp-coin-blue {
+  background: radial-gradient(circle at 32% 28%, #7fb2ff, #2775ca 58%, #1a4f8f);
+}
+.dp-coin-green {
+  background: radial-gradient(circle at 32% 28%, #6fe0b0, #12a36b 58%, #0b6d47);
+}
+.dp-coin-coral {
+  background: radial-gradient(circle at 32% 28%, #ffb39c, #f0603f 58%, #b8432a);
+}
+.dp-stage-floor {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 6%;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(11 22 38 / 0.22), transparent);
+  filter: blur(6px);
+  animation: dp-stage-shadow 9s ease-in-out infinite;
+}
+.dp-stage-arc {
+  stroke-dasharray: 160;
+  stroke-dashoffset: 160;
+  animation: dp-stage-arc 1600ms cubic-bezier(0.22, 1, 0.36, 1) 400ms forwards;
+}
+@keyframes dp-stage-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -14px, 0); }
+}
+@keyframes dp-stage-bob {
+  0%, 100% { transform: translateZ(var(--z)) rotateZ(var(--r)) translateY(0); }
+  50% { transform: translateZ(calc(var(--z) + 18px)) rotateZ(var(--r)) translateY(-6px); }
+}
+@keyframes dp-stage-shadow {
+  0%, 100% { transform: scaleX(1); opacity: 1; }
+  50% { transform: scaleX(0.9); opacity: 0.75; }
+}
+@keyframes dp-stage-arc {
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dp-stage-rig { transition: none; }
+  .dp-stage-float,
+  .dp-stage-layer,
+  .dp-stage-floor { animation: none; }
+  .dp-stage-arc { animation: none; stroke-dashoffset: 0; }
+}
+
+/* Passport score orbit: real pillar data on a tilted 3D ring. */
+.dp-orbit {
+  --px: 0;
+  --py: 0;
+  perspective: 1100px;
+}
+.dp-orbit-rig {
+  transform-style: preserve-3d;
+  transform: rotateX(calc(58deg - var(--py) * 6deg)) rotateZ(calc(-18deg + var(--px) * 10deg));
+  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dp-orbit-spin {
+  transform-style: preserve-3d;
+  animation: dp-orbit-spin 40s linear infinite;
+}
+.dp-orbit-ring {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(var(--z));
+}
+@keyframes dp-orbit-spin {
+  to { transform: rotateZ(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dp-orbit-rig { transition: none; }
+  .dp-orbit-spin { animation: none; }
+}
