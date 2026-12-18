@@ -118,11 +118,34 @@ El foco de mercado sigue siendo LATAM: un selector ES puede volver más adelante
 Los rellenos 3D de las pantallas de la app (`components/app-stage.tsx`) son ilustraciones sin montos; el anillo del
 pasaporte (`components/score-orbit.tsx`) usa solo los pilares leídos de `get_credit_profile`.
 
+## ADR-020 — Passkeys para la trabajadora: Smart Account Kit + relay propio a OpenZeppelin Channels (18 dic 2026, pedido por el humano)
+
+- **Contexto:** la trabajadora usa solo el celular; Freighter exige extensión, frase semilla, XLM y trustline de USDC.
+- **Decisión:**
+  - Cuenta inteligente de OpenZeppelin (`stellar-accounts` v0.8.0, wasm `c514d35e…`) creada con `smart-account-kit` 0.11.1, con la passkey como único firmante (verificador WebAuthn `CC7EKIHQ…`).
+  - Los valores de testnet salen de los documentos de despliegue del repo `stellar/smart-account-kit` y se verificaron on-chain con `stellar contract fetch`: los hashes coinciden.
+  - Las firmas viajan a `/api/send`, que reenvía `{ func, auth }` a OpenZeppelin Channels; el relayer paga la comisión.
+  - La ruta es fail-closed:
+    - Patrocina solo las 6 funciones de trabajadora del contrato, con `worker` = la cuenta que firma.
+    - Esa cuenta debe correr el wasm fijado.
+    - Patrocina también el deploy de cuentas nuevas: wasm fijado, un firmante WebAuthn, sin políticas y con el deployer compartido del kit.
+    - Antes de enviar, simula con la firma.
+    - Tope de 1 XLM de fee de recursos por transacción; una llamada de trabajadora costaba ~0.24 XLM.
+    - Límite por IP y rechazo de otros orígenes.
+  - La API key sale de `RELAYER_API_KEY`. En testnet, si no está, el servidor pide una al endpoint público `/gen`, como hace el proxy de referencia del kit.
+- **Consecuencia:**
+  - **Sin comisiones:** la trabajadora no tiene frase semilla, no necesita XLM ni trustline (las cuentas `C…` guardan USDC directo) y no paga fees.
+  - **Contrato sin cambios:** `require_auth` sobre una dirección `C…` ejecuta el `__check_auth` de la cuenta.
+  - **Dos SDK:** el kit usa `@stellar/stellar-sdk` 17 y los bindings la 16; cada llamada se rearma con la 17 desde la spec de los bindings.
+  - **Stub de empaquetado:** el adaptador opcional de Stellar Wallets Kit del kit importa todas las billeteras (MetaMask pide un paquete npm que no usamos). `next.config.ts` redirige `@creit-tech/stellar-wallets-kit/modules/utils` a un stub vacío.
+  - **Limitación de dispositivo nuevo:** entrar desde otro dispositivo exige que el indexador público (Mercury) informe el nacimiento de la cuenta. El 18 dic respondía `missing_birth` para cuentas nuevas, y el kit rechaza esa conexión a propósito. En el mismo navegador funciona.
+  - **Freighter sigue disponible** como alternativa (y para la demo existente).
+
 ## Preguntas abiertas para el humano
 
 1. **Nombre del repo y cuenta de GitHub** donde se publica (público desde el día 1).
 2. **Equipo:** ¿solo o con más gente? (afecta el reparto del plan).
-3. **API key del relayer** de OpenZeppelin Channels testnet: generarla y cargarla en Vercel (`RELAYER_API_KEY`).
+3. ~~API key del relayer~~ Resuelto en ADR-020: en testnet el servidor la pide sola a `/gen`. Cargar `RELAYER_API_KEY` en Vercel es opcional (más estable).
 4. **Dominio / nombre en Vercel.**
 5. ¿El video se graba con locución en español con subtítulos en inglés, o directamente en inglés?
 6. ¿Querés que el pasaporte incluya un campo `attestation_hash` (hash del perfil) para que terceros lo citen? (P2)

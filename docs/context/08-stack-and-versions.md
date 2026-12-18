@@ -107,10 +107,18 @@ Smart Account Kit necesita para testnet:
 - `accountWasmHash` — hash del wasm del contrato Smart Account de OpenZeppelin.
 - `webauthnVerifierAddress` — contrato verificador secp256r1/WebAuthn.
 
-Obtenerlos de la fuente oficial: tutorial "Guestbook" de developers.stellar.org (`/docs/build/apps/guestbook/setup-passkeys`),
-README de `smart-account-kit` (github.com/kalepail/smart-account-kit) o docs de OpenZeppelin. Si no aparecen, **preguntar al humano**.
+Valores en uso (verificados el 18 dic 2026; ver ADR-020):
 
-Relayer testnet: `https://channels.openzeppelin.com/testnet`, API key gratuita generándola en `/gen` de ese host.
+| Item | Valor | Fuente |
+|---|---|---|
+| `smart-account-kit` | `0.11.1` (ahora en `github.com/stellar/smart-account-kit`) | npm |
+| `accountWasmHash` | `c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1` (stellar-accounts v0.8.0) | `docs/deployments-stellar-accounts-0.8-2026-10-25.md`; `stellar contract fetch --wasm-hash` da el mismo sha256 |
+| `webauthnVerifierAddress` | `CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F` (wasm `e63a030d…`) | `docs/deployments-protocol-27-2026-07-09.md` + `demo/.env.example`; verificado on-chain |
+| Protocolo de testnet | 30 | `getNetwork` |
+
+Relayer testnet: `https://channels.openzeppelin.com/testnet`.
+- **API key:** gratis con `GET /gen`, que responde `{ "apiKey": … }`. `/api/send` la pide sola si falta `RELAYER_API_KEY`.
+- **Protocolo:** `POST /` con `{ "params": { "func", "auth" } }` y `Authorization: Bearer <key>`. Es el mismo protocolo que usa `@openzeppelin/relayer-plugin-channels`. No instalamos ese paquete, que arrastra `@actions/exec` y el SDK del relayer.
 
 ## Skills y docs oficiales para agentes
 
