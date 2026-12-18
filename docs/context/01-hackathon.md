@@ -44,5 +44,5 @@
 - [x] Contract ID de testnet + link a stellar.expert.
 - [x] 3+ hashes de transacciones reales de la demo (pago con split, adelanto, pago con repago automático). Ver tabla en el README.
 - [x] Web desplegada (Vercel) con URL pública: https://domesticpay.vercel.app
-- [ ] Video de 2–3 minutos (grabado, 2:15; falta subirlo a YouTube y enlazarlo).
+- [x] Video de 2–3 minutos: https://youtu.be/5Ceozet2NY0
 - [ ] BUIDL en DoraHacks completo, enviado antes del 29/12 17:00 ART. Textos listos en `docs/submission/DORAHACKS.md`.

@@ -9,6 +9,7 @@ Built for **Stellar Hacks: Full Orbit** (DoraHacks).
 | | |
 |---|---|
 | **Live app (testnet)** | https://domesticpay.vercel.app |
+| **Demo video (2:15)** | https://youtu.be/5Ceozet2NY0 |
 | **Contract (testnet)** | [`CCMZNTLS4P44S2TWOMTEG6DL5OAYOHCFNU72LSW4S6BMNUWNGLJDRYVY`](https://stellar.expert/explorer/testnet/contract/CCMZNTLS4P44S2TWOMTEG6DL5OAYOHCFNU72LSW4S6BMNUWNGLJDRYVY) |
 | **Example passport** | [`/passport/GBVAZJ…CJUU`](https://domesticpay.vercel.app/passport/GBVAZJ6XD2UFN2ZAKHG6NCD5PDEPGKDM7WE4K33GA7NWI5SAE75YCJUU), read live from the contract |
 | **Token** | Circle testnet USDC (SAC [`CBIELTK6…DAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA)) |

@@ -23,7 +23,7 @@ Payroll for domestic workers on Stellar: one atomic payment repays advances, sav
 |---|---|
 | GitHub | https://github.com/Maurezg7/domesticpay |
 | Website / demo | https://domesticpay.vercel.app |
-| Demo video | *(YouTube link)* |
+| Demo video | https://youtu.be/5Ceozet2NY0 |
 | Contract on stellar.expert | https://stellar.expert/explorer/testnet/contract/CCMZNTLS4P44S2TWOMTEG6DL5OAYOHCFNU72LSW4S6BMNUWNGLJDRYVY |
 
 ## Tags
@@ -112,7 +112,7 @@ The full table is in the README.
 
 ## Before you press submit
 
-- [ ] Video uploaded to YouTube (public or unlisted) and linked here and in the README.
+- [x] Video uploaded to YouTube (public or unlisted) and linked here and in the README.
 - [ ] Repository is public. Check that https://github.com/Maurezg7/domesticpay opens in a private window.
 - [ ] https://domesticpay.vercel.app loads and Freighter (Testnet) connects on `/employer`.
 - [ ] Logo and screenshots uploaded to the BUIDL page.
