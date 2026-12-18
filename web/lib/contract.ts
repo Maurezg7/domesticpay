@@ -11,8 +11,12 @@ export const NETWORK_PASSPHRASE =
 export const CONTRACT_ID =
   process.env.NEXT_PUBLIC_DOMESTICPAY_CONTRACT_ID ??
   networks.testnet.contractId;
+// Circle testnet USDC (Stellar Asset Contract), the token fixed in the testnet deployment
+// (deployments/testnet.json). Other networks must set NEXT_PUBLIC_USDC_CONTRACT_ID.
+const TESTNET_USDC_SAC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 export const USDC_CONTRACT_ID =
-  process.env.NEXT_PUBLIC_USDC_CONTRACT_ID ?? "";
+  process.env.NEXT_PUBLIC_USDC_CONTRACT_ID ??
+  (NETWORK === "testnet" ? TESTNET_USDC_SAC : "");
 export const EXPLORER_CONTRACT_URL = `https://stellar.expert/explorer/${NETWORK}/contract/${CONTRACT_ID}`;
 
 let readOnlyClient: Client | null = null;
